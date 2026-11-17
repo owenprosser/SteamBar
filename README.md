@@ -2,12 +2,12 @@
 
 A macOS menu bar app that launches your recently played Steam games on a Windows PC that shares your desk, and hands the desk over with them: the monitor input switches via DDC/CI and your Logitech keyboard and mouse switch Easy-Switch channel via HID++. When the game exits, a small agent on the PC hands the desk back to the Mac.
 
-**Status:** early development. The Mac app works with the Steam Web API and switches the monitor (DDC/CI) and Logitech devices (HID++) from the Mac; this switching has not yet been verified on real hardware (see Hardware checklist). The PC agent is not built yet.
+**Status:** early development. The Mac app works with the Steam Web API and switches the monitor (DDC/CI) and Logitech devices (HID++) from the Mac; this switching has not yet been verified on real hardware (see Hardware checklist). The PC agent is built (see `windows/README.md`) but has not been run on a real PC yet.
 
 ## Layout
 
 - `mac/` — Swift package: `SteamBar` app, `SteamBarCore` logic, `DeskHardware` switching, `steambar-cli` hardware test tool
-- `windows/` — PC agent (coming)
+- `windows/` — PC agent (.NET 10 tray app), see `windows/README.md`
 - `docs/` — design spec
 
 ## Build (Mac)
