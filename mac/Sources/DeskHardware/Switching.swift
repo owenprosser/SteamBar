@@ -10,3 +10,14 @@ public protocol HostSwitching: Sendable {
     /// May block while waiting for the device; call off the main thread.
     func switchHost(productID: Int, toChannel channel: Int) throws
 }
+
+/// A Logitech device that this Mac can reach over HID++.
+public struct LogitechDevice: Sendable, Hashable {
+    public let productID: Int
+    public let name: String
+
+    public init(productID: Int, name: String) {
+        self.productID = productID
+        self.name = name
+    }
+}
