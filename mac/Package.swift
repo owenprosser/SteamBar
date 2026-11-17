@@ -9,5 +9,6 @@ let package = Package(
         .target(name: "SteamBarCore", dependencies: ["DeskHardware"]),
         .executableTarget(name: "SteamBar", dependencies: ["SteamBarCore", "DeskHardware"]),
         .testTarget(name: "SteamBarCoreTests", dependencies: ["SteamBarCore", "DeskHardware"]),
+        .testTarget(name: "DeskHardwareTests", dependencies: ["DeskHardware"]),
     ]
 )

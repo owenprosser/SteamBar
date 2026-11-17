@@ -1,0 +1,20 @@
+import Testing
+@testable import DeskHardware
+
+struct DDCTests {
+    @Test func setInputPacketForDisplayPort1() {
+        // 0x6E ^ 0x51 ^ 0x84 ^ 0x03 ^ 0x60 ^ 0x00 ^ 0x0F == 0xD7
+        #expect(DDC.setVCPPacket(code: 0x60, value: 0x0F) == [0x84, 0x03, 0x60, 0x00, 0x0F, 0xD7])
+    }
+
+    @Test func setPacketSplitsValueIntoHighAndLowBytes() {
+        // 0x6E ^ 0x51 ^ 0x84 ^ 0x03 ^ 0x60 ^ 0x01 ^ 0x11 == 0xC8
+        #expect(DDC.setVCPPacket(code: 0x60, value: 0x0111) == [0x84, 0x03, 0x60, 0x01, 0x11, 0xC8])
+    }
+
+    @Test func addressesMatchDDCCI() {
+        #expect(DDC.inputSourceVCP == 0x60)
+        #expect(DDC.chipAddress == 0x37)
+        #expect(DDC.hostAddress == 0x51)
+    }
+}
