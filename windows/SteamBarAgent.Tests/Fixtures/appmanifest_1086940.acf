@@ -1,0 +1,32 @@
+"AppState"
+{
+	"appid"		"1086940"
+	"universe"		"1"
+	"LauncherPath"		"C:\\Program Files (x86)\\Steam\\steam.exe"
+	"name"		"Baldur's Gate 3"
+	"StateFlags"		"1026"
+	"installdir"		"Baldurs Gate 3"
+	"LastUpdated"		"1762000000"
+	"SizeOnDisk"		"12884901888"
+	"buildid"		"20481234"
+	"LastOwner"		"76561198000000001"
+	"AutoUpdateBehavior"		"0"
+	"AllowOtherDownloadsWhileRunning"		"0"
+	"ScheduledAutoUpdate"		"0"
+	"InstalledDepots"
+	{
+		"10869401"
+		{
+			"manifest"		"1234567890123456789"
+			"size"		"12884901888"
+		}
+	}
+	"UserConfig"
+	{
+		"language"		"english"
+	}
+	"MountedConfig"
+	{
+		"language"		"english"
+	}
+}
