@@ -25,13 +25,20 @@ Therefore the design is symmetric: **the machine that currently owns the desk ha
 Only standard SwiftUI/AppKit controls; no custom visual design.
 
 - `MenuBarExtra` with `.menu` style (native menu):
-  - Recently played games (name + small icon), most recent first.
+  - Up to 10 recently played games, most recent first: `Button` with `Label(name, image:)`, icon scaled to 16 pt.
+  - Empty state: disabled "No games — check Settings" item.
   - Divider.
-  - "Switch Desk to PC".
   - Status line, e.g. "PC: Online", "PC: Offline", "Launching Hades II…", "Launch failed: …".
+  - "Switch Desk to PC", "Refresh".
   - Divider.
-  - "Settings…", "Quit SteamBar".
-- Settings window built with `Form`.
+  - "Settings…" (⌘,), "Quit SteamBar" (⌘Q).
+- Game icons: Steam CDN icon (`img_icon_url` from the Web API) or the agent's `/games/{appId}/icon`; cached in `~/Library/Caches/SteamBar/icons/` so they show while the PC is off.
+- Settings window: `Settings` scene with a `TabView`, one `Form` per tab:
+  - **PC** — host (IP address or name, e.g. `gaming-pc.local`), port (default 47830), agent token (read-only, with Generate and Copy buttons; 32 random bytes, base64url), Connect button. A successful Connect shows the PC's hostname and stores the MAC address the agent reports for Wake-on-LAN; the MAC is shown read-only with an Edit override.
+  - **Steam** — Web API key (`SecureField`, with a link to steamcommunity.com/dev/apikey), SteamID64, Test button.
+  - **Display** — Mac input and PC input `Picker`s with presets DisplayPort 1 (0x0F), DisplayPort 2 (0x10), HDMI 1 (0x11), HDMI 2 (0x12), USB-C (0x1B), and Custom… (hex `TextField`).
+  - **Devices** — keyboard and mouse sections: Enabled toggle, product ID (hex `TextField`), Mac channel and PC channel `Picker`s (1–3).
+  - **General** — Launch at login (`SMAppService`).
 - Failures also posted via `UserNotifications`.
 
 ## Components
@@ -40,7 +47,7 @@ Only standard SwiftUI/AppKit controls; no custom visual design.
 
 - **SteamBar** (app target): `MenuBarExtra`, Settings window.
 - **SteamBarCore** (library):
-  - `GameLibrary` — merges the agent's game list (primary) with the Steam Web API `GetRecentlyPlayedGames` (fallback, used when the PC is offline or to fill gaps). Caches the merged list and icons to disk so the menu works while the PC is off.
+  - `GameLibrary` — merges the agent's game list (primary) with the Steam Web API `IPlayerService/GetOwnedGames` with `include_appinfo=1` (fallback, used when the PC is offline or to fill gaps; chosen over `GetRecentlyPlayedGames` because it returns `rtime_last_played`). Caches the merged list and icons to disk so the menu works while the PC is off.
   - `AgentClient` — HTTP+JSON client for the agent.
   - `WakeOnLAN` — builds and sends the magic packet.
   - `DeskController` — launch state machine (see Launch flow).
@@ -65,7 +72,7 @@ Default port 47830. All requests require `Authorization: Bearer <token>`. LAN on
 
 | Method | Path | Result |
 |---|---|---|
-| GET | `/status` | `{ online, steamRunning, runningAppId? }` |
+| GET | `/status` | `{ online, hostname, macAddress, steamRunning, runningAppId? }` — `macAddress` is that of the adapter that served the request |
 | GET | `/games` | `[{ appId, name, lastPlayed, installed }]` |
 | GET | `/games/{appId}/icon` | PNG |
 | POST | `/launch` `{ appId }` | 202; sets the launched-from-Mac flag |
@@ -106,10 +113,15 @@ Games started directly on the PC never trigger a switch-back.
 ## Configuration
 
 Mac Settings:
-- Agent host, PC MAC address, agent token
+- Agent host (IP or name), port, agent token (generated on the Mac, pasted into the agent's config); PC MAC address detected from `/status` on Connect, editable
 - Steam Web API key, SteamID64
 - Monitor input codes for Mac and PC (VCP 0x60 values)
-- Per device (keyboard, mouse): identifier, Mac channel, PC channel
+- Per device (keyboard, mouse): enabled, product ID, Mac channel, PC channel
+- Launch at login
+
+Secrets (agent token, Steam API key) are stored in the Keychain; everything else in `UserDefaults`.
+
+Wake-on-LAN needs the MAC address, so the PC must be on for the first Connect.
 
 Agent: JSON config file in `%APPDATA%\SteamBarAgent\` with token, port, monitor input codes, and per-device channels.
 
@@ -142,9 +154,17 @@ Implementation plans live in `docs/superpowers/plans/` and are git-ignored.
 - Hardware and network behind protocols, replaced with fakes in tests.
 - Real DDC, HID++, and end-to-end behaviour verified with a manual checklist in the README.
 
-## First milestone: hardware spike
+## Build order
 
-Before building UI, confirm on the actual hardware:
+The developer is away from the desk hardware, so:
+
+1. Mac menu bar app, using the Steam Web API for real data, the real agent HTTP client, and logging placeholder display/keyboard switchers.
+2. Windows agent and the real DDC/HID++ implementations on both sides, written without hardware.
+3. Hardware verification on the desk (below).
+
+## Hardware verification
+
+Once back at the desk, confirm on the actual hardware:
 
 1. The monitor accepts VCP 0x60 input changes from the Mac (`IOAVService`) and from the PC (dxva2), and record the input codes.
 2. MX Keys and the mouse accept HID++ Change Host over Bluetooth from macOS and from Windows.
