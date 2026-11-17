@@ -22,7 +22,7 @@ echo "BUILD SUCCEEDED"
 BIN="build/DerivedData/Build/Products/$CONFIG/SteamBar"
 APP="build/SteamBar.app"
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SteamBar"
 # SwiftPM stamps the binary with its deployment target's SDK, which makes macOS use the legacy
 # look. Re-stamp with the real SDK; the deployment target (minos) stays 14.0.
@@ -30,6 +30,7 @@ SDKVER="$(xcrun --sdk macosx --show-sdk-version)"
 xcrun vtool -set-build-version macos 14.0 "$SDKVER" -replace \
   -output "$APP/Contents/MacOS/SteamBar" "$APP/Contents/MacOS/SteamBar"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 # Sign with NO entitlements file => App Sandbox stays off. Ad-hoc by default; set SIGN_IDENTITY to a
 # code-signing certificate's name to keep the same signature across rebuilds, so Keychain
 # "Always Allow" sticks instead of prompting after every build.
