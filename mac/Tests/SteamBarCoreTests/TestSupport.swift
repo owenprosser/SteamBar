@@ -153,3 +153,22 @@ final class FakeHosts: HostSwitching, @unchecked Sendable {
         switches.withValue { $0.append(DeviceTarget(productID: productID, channel: channel)) }
     }
 }
+
+/// InMemorySecretStore that counts reads, to check how often the Keychain would be hit.
+final class CountingSecretStore: SecretStore, @unchecked Sendable {
+    private let store: InMemorySecretStore
+    let reads = Locked(0)
+
+    init(_ initial: [SecretAccount: String] = [:]) {
+        store = InMemorySecretStore(initial)
+    }
+
+    func string(for account: String) -> String? {
+        reads.withValue { $0 += 1 }
+        return store.string(for: account)
+    }
+
+    func set(_ value: String?, for account: String) throws {
+        try store.set(value, for: account)
+    }
+}

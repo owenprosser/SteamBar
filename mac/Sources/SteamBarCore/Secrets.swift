@@ -1,7 +1,7 @@
 import Foundation
 import Security
 
-public enum SecretAccount: String, Sendable {
+public enum SecretAccount: String, CaseIterable, Sendable {
     case agentToken
     case steamAPIKey
 }

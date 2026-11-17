@@ -195,6 +195,32 @@ struct AppModelTests {
         #expect(fixture.display.inputs.current == [UInt16(AppSettings.defaultPCInput)])
     }
 
+    @Test func keychainIsReadOnceAtLaunchNotOnEveryRefresh() async throws {
+        let counting = CountingSecretStore([.steamAPIKey: "KEY", .agentToken: "token"])
+        let defaults = makeDefaults()
+        defaults.set("7656", forKey: DefaultsKey.steamID)
+        defaults.set("pc", forKey: DefaultsKey.agentHost)
+        let model = AppModel(environment: AppEnvironment(
+            defaults: defaults, secrets: counting, http: fullHTTP,
+            gameCache: GameCache(fileURL: makeTemporaryDirectory().appending(path: "games.json")),
+            iconCache: IconCache(directory: makeTemporaryDirectory(), http: fullHTTP),
+            waker: FakeWaker(), display: FakeDisplay(), hosts: FakeHosts(),
+            sleep: { _ in }, notify: { _ in }))
+        let readsAtLaunch = counting.reads.current
+
+        await model.refresh()
+        await model.refresh()
+        _ = await model.testSteam()
+        _ = await model.connect()
+
+        #expect(readsAtLaunch == 2)
+        #expect(counting.reads.current == readsAtLaunch)
+
+        model.setSecret("NEW", for: .steamAPIKey)
+        #expect(model.secret(.steamAPIKey) == "NEW")
+        #expect(counting.reads.current == readsAtLaunch)
+    }
+
     @Test func pastedSecretsAreTrimmedBeforeUse() async throws {
         let fixture = Fixture()
         fixture.defaults.set("7656", forKey: DefaultsKey.steamID)

@@ -45,20 +45,27 @@ public final class AppModel {
 
     @ObservationIgnored private let environment: AppEnvironment
     @ObservationIgnored private var isRefreshing = false
+    /// Secrets read once at launch. A Keychain read can block on an access prompt, which must
+    /// not happen on every refresh or while the menu is open.
+    @ObservationIgnored private var secrets: [SecretAccount: String]
 
     public init(environment: AppEnvironment) {
         self.environment = environment
         games = environment.gameCache.load()
+        secrets = Dictionary(uniqueKeysWithValues: SecretAccount.allCases.map {
+            ($0, environment.secrets.string(for: $0.rawValue) ?? "")
+        })
     }
 
     public var settings: AppSettings { AppSettings.load(from: environment.defaults) }
 
     /// Trimmed, since pasted keys and tokens often carry a stray space or newline.
     public func secret(_ account: SecretAccount) -> String {
-        (environment.secrets.string(for: account.rawValue) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        (secrets[account] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     public func setSecret(_ value: String, for account: SecretAccount) {
+        secrets[account] = value
         do {
             try environment.secrets.set(value, for: account.rawValue)
         } catch {
