@@ -114,6 +114,9 @@ public class ConfigStoreTests
     [InlineData("""{ "devices": [ { "name": "Keys", "productId": 1, "macChannel": 4, "pcChannel": 2 } ] }""", "Keys: macChannel must be 1–3")]
     [InlineData("""{ "pcInput": "0xZZ" }""", "Couldn't read")]
     [InlineData("""not json""", "Couldn't read")]
+    [InlineData("""{ "macInput": 15.5 }""", "Couldn't read")]
+    [InlineData("""{ "macInput": 99999999999 }""", "Couldn't read")]
+    [InlineData("""{ "devices": [ null ] }""", "devices[0]: device entry is null")]
     public void InvalidFilesThrowConfigExceptionNamingTheProblem(string json, string expected)
     {
         using var dir = new TempDirectory();
@@ -122,6 +125,43 @@ public class ConfigStoreTests
         var error = Assert.Throws<ConfigException>(() => new ConfigStore(path).Load());
 
         Assert.Contains(expected, error.Message);
+    }
+
+    [Fact]
+    public void SaveLeavesNoTempFileBehind()
+    {
+        using var dir = new TempDirectory();
+        var store = new ConfigStore(dir.Combine("config.json"));
+
+        store.Save(new AgentConfig { Token = "tok", Port = 4000 });
+        var loaded = store.Load();
+
+        Assert.Equal("tok", loaded.Token);
+        Assert.Equal(4000, loaded.Port);
+        Assert.False(File.Exists(store.Path + ".tmp"));
+    }
+
+    [Fact]
+    public void SaveIntoUnwritableDirectoryThrowsConfigException()
+    {
+        using var dir = new TempDirectory();
+        // A regular file sits where the config folder would be, so the folder cannot be created.
+        dir.Write("blocker", "not a folder");
+        var store = new ConfigStore(dir.Combine("blocker", "config.json"));
+
+        var error = Assert.Throws<ConfigException>(() => store.Save(new AgentConfig()));
+
+        Assert.Contains("Couldn't write", error.Message);
+    }
+
+    [Fact]
+    public void FirstLoadIntoUnwritableDirectoryThrowsConfigException()
+    {
+        using var dir = new TempDirectory();
+        dir.Write("blocker", "not a folder");
+        var store = new ConfigStore(dir.Combine("blocker", "config.json"));
+
+        Assert.Throws<ConfigException>(() => store.Load());
     }
 
     [Theory]

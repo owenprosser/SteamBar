@@ -53,9 +53,20 @@ public sealed class ConfigStore(string path)
         return config;
     }
 
+    /// <summary>Writes the config via a temp file so a failed write never leaves a truncated config.json.</summary>
+    /// <exception cref="ConfigException">The file or its folder could not be written.</exception>
     public void Save(AgentConfig config)
     {
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
-        File.WriteAllText(Path, JsonSerializer.Serialize(config, JsonOptions));
+        var temp = Path + ".tmp";
+        try
+        {
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(Path)!);
+            File.WriteAllText(temp, JsonSerializer.Serialize(config, JsonOptions));
+            File.Move(temp, Path, overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new ConfigException($"Couldn't write {Path}: {ex.Message}", ex);
+        }
     }
 }

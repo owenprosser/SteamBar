@@ -14,7 +14,11 @@ public sealed class HexNumberConverter : JsonConverter<int>
     {
         if (reader.TokenType == JsonTokenType.Number)
         {
-            return reader.GetInt32();
+            if (reader.TryGetInt32(out var number))
+            {
+                return number;
+            }
+            throw new JsonException("Expected a whole number that fits in 32 bits.");
         }
         if (reader.TokenType == JsonTokenType.String && TryParse(reader.GetString(), out var value))
         {

@@ -64,6 +64,11 @@ public sealed record AgentConfig
         for (var i = 0; i < Devices.Count; i++)
         {
             var device = Devices[i];
+            if (device is null)
+            {
+                errors.Add($"devices[{i}]: device entry is null");
+                continue;
+            }
             var label = string.IsNullOrWhiteSpace(device.Name) ? $"devices[{i}]" : device.Name;
             if (device.ProductId is < 0 or > 0xFFFF)
             {
