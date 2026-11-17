@@ -22,6 +22,8 @@ struct MenuContent: View {
                     Label(game.name, systemImage: "gamecontroller")
                 }
             }
+            // Menus show only the title unless the label style asks for the icon.
+            .labelStyle(.titleAndIcon)
             .disabled(model.isBusy)
         }
 
