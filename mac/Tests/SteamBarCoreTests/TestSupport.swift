@@ -126,6 +126,8 @@ struct FakeFailure: Error, LocalizedError {
 
 final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
     let inputs = Locked<[UInt16]>([])
+    /// `Thread.isMainThread` for each call; real switchers block, so they must never run on main.
+    let ranOnMainThread = Locked<[Bool]>([])
     let fails: Bool
     let log: Locked<[String]>?
     init(fails: Bool = false, log: Locked<[String]>? = nil) {
@@ -133,6 +135,7 @@ final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
         self.log = log
     }
     func setInput(_ value: UInt16) throws {
+        ranOnMainThread.withValue { $0.append(Thread.isMainThread) }
         log?.withValue { $0.append("display") }
         if fails { throw FakeFailure() }
         inputs.withValue { $0.append(value) }
@@ -141,6 +144,8 @@ final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
 
 final class FakeHosts: HostSwitching, @unchecked Sendable {
     let switches = Locked<[DeviceTarget]>([])
+    /// `Thread.isMainThread` for each call; real switchers block, so they must never run on main.
+    let ranOnMainThread = Locked<[Bool]>([])
     let failing: Set<Int>
     let log: Locked<[String]>?
     init(failing: Set<Int> = [], log: Locked<[String]>? = nil) {
@@ -148,6 +153,7 @@ final class FakeHosts: HostSwitching, @unchecked Sendable {
         self.log = log
     }
     func switchHost(productID: Int, toChannel channel: Int) throws {
+        ranOnMainThread.withValue { $0.append(Thread.isMainThread) }
         log?.withValue { $0.append("device:\(productID)") }
         if failing.contains(productID) { throw FakeFailure() }
         switches.withValue { $0.append(DeviceTarget(productID: productID, channel: channel)) }

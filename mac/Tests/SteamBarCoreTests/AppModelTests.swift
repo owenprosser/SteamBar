@@ -195,6 +195,25 @@ struct AppModelTests {
         #expect(fixture.display.inputs.current == [UInt16(AppSettings.defaultPCInput)])
     }
 
+    @Test func launchSwitchesDeskOffTheMainThread() async throws {
+        let fixture = Fixture()
+        try fixture.configureAgent()
+
+        await fixture.model().launch(Game(appID: 1145350, name: "Hades II", lastPlayed: nil, iconURL: nil))
+
+        #expect(fixture.display.ranOnMainThread.current == [false])
+        #expect(fixture.hosts.ranOnMainThread.current == [false])
+    }
+
+    @Test func manualSwitchRunsOffTheMainThread() async {
+        let fixture = Fixture()
+
+        await fixture.model().switchDeskToPC()
+
+        #expect(fixture.display.ranOnMainThread.current == [false])
+        #expect(fixture.hosts.ranOnMainThread.current == [false])
+    }
+
     @Test func keychainIsReadOnceAtLaunchNotOnEveryRefresh() async throws {
         let counting = CountingSecretStore([.steamAPIKey: "KEY", .agentToken: "token"])
         let defaults = makeDefaults()
