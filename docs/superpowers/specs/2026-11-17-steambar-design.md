@@ -35,7 +35,7 @@ Only standard SwiftUI/AppKit controls; no custom visual design.
 - Game icons: Steam CDN icon (`img_icon_url` from the Web API) or the agent's `/games/{appId}/icon`; cached in `~/Library/Caches/SteamBar/icons/` so they show while the PC is off.
 - Settings window: `Settings` scene with a `TabView`, one `Form` per tab:
   - **PC** — host (IP address or name, e.g. `gaming-pc.local`), port (default 47830), agent token (read-only, with Generate and Copy buttons; 32 random bytes, base64url), Connect button. A successful Connect shows the PC's hostname and stores the MAC address the agent reports for Wake-on-LAN; the MAC is shown read-only with an Edit override.
-  - **Steam** — Web API key (`SecureField`, with a link to steamcommunity.com/dev/apikey), SteamID64, Test button.
+  - **Steam** — Web API key (`SecureField`), SteamID64, "Get API Key…" button (opens steamcommunity.com/dev/apikey), "Find My SteamID…" button (opens store.steampowered.com/account/), Test button.
   - **Display** — Mac input and PC input `Picker`s with presets DisplayPort 1 (0x0F), DisplayPort 2 (0x10), HDMI 1 (0x11), HDMI 2 (0x12), USB-C (0x1B), and Custom… (hex `TextField`).
   - **Devices** — keyboard and mouse sections: Enabled toggle, product ID (hex `TextField`), Mac channel and PC channel `Picker`s (1–3).
   - **General** — Launch at login (`SMAppService`).
