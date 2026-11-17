@@ -74,14 +74,20 @@ final class FakeAgent: AgentAPI, @unchecked Sendable {
     private let script: Locked<[AgentStatus?]>
     let launched = Locked<[Int]>([])
     private let gameList: [Game]
+    let statusError: (any Error)?
+    let launchError: (any Error)?
 
-    init(statuses: [AgentStatus?], games: [Game] = []) {
+    init(statuses: [AgentStatus?], games: [Game] = [], statusError: (any Error)? = nil,
+         launchError: (any Error)? = nil) {
+        self.statusError = statusError
+        self.launchError = launchError
         precondition(!statuses.isEmpty)
         script = Locked(statuses)
         gameList = games
     }
 
     func status() async throws -> AgentStatus {
+        if let statusError { throw statusError }
         let next = script.withValue { list in list.count > 1 ? list.removeFirst() : list[0] }
         guard let next else { throw URLError(.cannotConnectToHost) }
         return next
@@ -89,7 +95,10 @@ final class FakeAgent: AgentAPI, @unchecked Sendable {
 
     func games() async throws -> [Game] { gameList }
 
-    func launch(appID: Int) async throws { launched.withValue { $0.append(appID) } }
+    func launch(appID: Int) async throws {
+        if let launchError { throw launchError }
+        launched.withValue { $0.append(appID) }
+    }
 
     func icon(appID: Int) async throws -> Data { throw URLError(.fileDoesNotExist) }
 }
@@ -106,8 +115,13 @@ struct FakeFailure: Error, LocalizedError {
 final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
     let inputs = Locked<[UInt16]>([])
     let fails: Bool
-    init(fails: Bool = false) { self.fails = fails }
+    let log: Locked<[String]>?
+    init(fails: Bool = false, log: Locked<[String]>? = nil) {
+        self.fails = fails
+        self.log = log
+    }
     func setInput(_ value: UInt16) throws {
+        log?.withValue { $0.append("display") }
         if fails { throw FakeFailure() }
         inputs.withValue { $0.append(value) }
     }
@@ -115,7 +129,15 @@ final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
 
 final class FakeHosts: HostSwitching, @unchecked Sendable {
     let switches = Locked<[DeviceTarget]>([])
+    let failing: Set<Int>
+    let log: Locked<[String]>?
+    init(failing: Set<Int> = [], log: Locked<[String]>? = nil) {
+        self.failing = failing
+        self.log = log
+    }
     func switchHost(productID: Int, toChannel channel: Int) throws {
+        log?.withValue { $0.append("device:\(productID)") }
+        if failing.contains(productID) { throw FakeFailure() }
         switches.withValue { $0.append(DeviceTarget(productID: productID, channel: channel)) }
     }
 }

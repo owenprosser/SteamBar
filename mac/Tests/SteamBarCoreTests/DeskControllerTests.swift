@@ -11,13 +11,16 @@ private struct Harness {
     let agent: FakeAgent
     let waker = FakeWaker()
     let display: FakeDisplay
-    let hosts = FakeHosts()
+    let hosts: FakeHosts
+    let events = Locked<[String]>([])
     let sleeps = Locked(0)
     let phases = Locked<[LaunchPhase]>([])
 
-    init(statuses: [AgentStatus?], displayFails: Bool = false) {
-        agent = FakeAgent(statuses: statuses)
-        display = FakeDisplay(fails: displayFails)
+    init(statuses: [AgentStatus?], displayFails: Bool = false, failingDevices: Set<Int> = [],
+         statusError: (any Error)? = nil, launchError: (any Error)? = nil) {
+        agent = FakeAgent(statuses: statuses, statusError: statusError, launchError: launchError)
+        display = FakeDisplay(fails: displayFails, log: events)
+        hosts = FakeHosts(failing: failingDevices, log: events)
     }
 
     func controller(macAddress: MACAddress? = mac) -> DeskController {
@@ -96,6 +99,41 @@ struct DeskControllerTests {
 
         #expect(failures == [.display("boom")])
         #expect(harness.hosts.switches.current == target.devices)
+    }
+
+    @Test func deviceFailureStillSwitchesRemainingDevices() async throws {
+        let harness = Harness(statuses: [onlineStatus(running: 42)], failingDevices: [0xB35B])
+
+        let failures = try await harness.launch()
+
+        #expect(failures == [.device(productID: 0xB35B, "boom")])
+        #expect(harness.hosts.switches.current == [DeviceTarget(productID: 0xB034, channel: 2)])
+        #expect(harness.events.current == ["display", "device:\(0xB35B)", "device:\(0xB034)"])
+    }
+
+    @Test func displaySwitchesBeforeDevices() async throws {
+        let harness = Harness(statuses: [onlineStatus(running: 42)])
+
+        _ = try await harness.launch()
+
+        #expect(harness.events.current == ["display", "device:\(0xB35B)", "device:\(0xB034)"])
+    }
+
+    @Test func launchErrorIsRethrownWithoutSwitching() async {
+        let harness = Harness(statuses: [onlineStatus()], launchError: FakeFailure())
+
+        await #expect(throws: FakeFailure.self) { try await harness.launch() }
+
+        #expect(harness.events.current.isEmpty)
+    }
+
+    @Test func httpErrorOnInitialStatusIsNotTreatedAsOffline() async {
+        let harness = Harness(statuses: [onlineStatus()], statusError: SteamBarError.httpStatus(401))
+
+        await #expect(throws: SteamBarError.httpStatus(401)) { try await harness.launch() }
+
+        #expect(harness.waker.woken.current.isEmpty)
+        #expect(harness.agent.launched.current.isEmpty)
     }
 
     @Test func phaseText() {

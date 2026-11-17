@@ -61,7 +61,16 @@ public struct DeskController: Sendable {
     public func launch(
         appID: Int, target: DeskTarget, onPhase: @escaping @Sendable (LaunchPhase) async -> Void
     ) async throws -> [DeskSwitchFailure] {
-        if (try? await agent.status()) == nil {
+        var reachable = true
+        do {
+            _ = try await agent.status()
+        } catch let error as SteamBarError {
+            if case .httpStatus = error { throw error }
+            reachable = false
+        } catch {
+            reachable = false
+        }
+        if !reachable {
             guard let macAddress else { throw SteamBarError.notConfigured("PC MAC address") }
             await onPhase(.waking)
             try waker.wake(macAddress)
