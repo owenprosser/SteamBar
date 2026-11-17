@@ -20,24 +20,30 @@ dotnet publish SteamBarAgent/SteamBarAgent.csproj -c Release -r win-x64 --self-c
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-The exe is `windows/SteamBarAgent/bin/Release/net10.0-windows/win-x64/publish/SteamBarAgent.exe`. Copy it somewhere permanent on the PC, e.g. `%LOCALAPPDATA%\Programs\SteamBarAgent\`.
+The exe is `windows/SteamBarAgent/bin/Release/net10.0-windows/win-x64/publish/SteamBarAgent.exe`. Copy it somewhere permanent on the PC, e.g. `%LOCALAPPDATA%\Programs\SteamBarAgent\`, **before the first run**: Windows Firewall rules are tied to the exe's path, so running it from Downloads and moving it later means a new prompt and a stale rule. Windows SmartScreen may block the unsigned exe the first time: click More info › Run anyway.
 
 ## First run
 
-1. Run `SteamBarAgent.exe`. A tray icon appears and it creates `%APPDATA%\SteamBarAgent\config.json` with defaults. Until a token is set every request gets 401, and the tray says so.
+1. Run `SteamBarAgent.exe` from its permanent folder. A tray icon appears (on Windows 11 it may be under the ^ overflow arrow; drag it out to keep it visible) and it creates `%APPDATA%\SteamBarAgent\config.json` with defaults. Until a token is set every request gets 401, and a "no token" balloon and the tray tooltip ("SteamBar Agent (no token)") say so.
+   Windows Defender Firewall then shows an "Allow access" prompt for `steambaragent.exe`: tick **Private networks**, click Allow, and approve the admin prompt.
 2. On the Mac: SteamBar › Settings… › PC › Generate, then Copy.
 3. Tray menu › Open Config, paste the token into `"token"`, save, then tray menu › Reload Config.
-4. Allow the port through Windows Firewall (elevated Command Prompt or PowerShell):
-
-   ```bat
-   netsh advfirewall firewall add rule name="SteamBar Agent" dir=in action=allow protocol=TCP localport=47830 profile=private
-   ```
-
-   Use your `port` if you changed it. The rule only applies to networks marked Private; set your home network to Private in Settings › Network & internet.
+4. Firewall: the Allow access prompt in step 1 creates the rule. If you dismissed it, or the Mac's Connect times out, see Troubleshooting below. Your home network must be marked Private (Settings › Network & internet).
 5. Tray menu › Start at Login (adds an `HKCU\…\CurrentVersion\Run` entry).
 6. On the Mac: Settings › PC, enter the PC's IP address or name, then Connect. It shows the PC's name and stores its MAC address for Wake-on-LAN.
 
 Logs: `%APPDATA%\SteamBarAgent\agent.log` (rotates to `agent.log.1` at about 1 MB).
+
+## Troubleshooting
+
+- The Mac's Connect times out: Windows Firewall is the usual cause. Open `wf.msc` › Inbound Rules, delete any Block rules for `steambaragent.exe` (clicking Cancel on the Allow access prompt creates them), and make sure the network is Private. Then restart the agent to get the prompt again and Allow it, or add a rule by hand in an elevated Command Prompt:
+
+  ```bat
+  netsh advfirewall firewall add rule name="SteamBar Agent" dir=in action=allow protocol=TCP localport=47830 profile=private
+  ```
+
+  Use your `port` if you changed it.
+- A game doesn't start: Steam UI prompts on the PC (launch-options picker, login, update, "game is updating") are invisible from the Mac. They show up as a 60 s "game didn't start" timeout. Check the PC screen.
 
 ## Config (`%APPDATA%\SteamBarAgent\config.json`)
 
@@ -87,12 +93,14 @@ After a wake the agent only runs once a user is logged in. For an unattended gam
 - Icons: from Steam's library cache. Missing icons return 404 and the Mac falls back to the Steam CDN.
 - Switch-back: Steam's `HKCU\Software\Valve\Steam\RunningAppID` is polled every second. When it goes from a game to 0 after a launch from the Mac, the agent switches the monitor to `macInput`, then each enabled device to its `macChannel`. Games started on the PC never switch the desk. If no game starts within 3 minutes of a launch request, the request is forgotten.
 - DDC goes to the monitor(s) of the primary display, so the shared monitor must be the PC's primary display (Settings › System › Display › Make this my main display).
+- Steam UI prompts on the PC (launch-options picker, login, update) can't be answered from the Mac; the Mac reports a 60 s "game didn't start" timeout.
 - Some monitors switch input but still report a DDC error. This is harmless if the screen did switch.
 
 ## Manual checklist (on the PC)
 
-1. First run creates `config.json` with the defaults above and shows the "no token" balloon; `curl http://<pc-ip>:47830/status` from the Mac returns 401.
-2. Starting a second copy shows "already running" and exits.
+0. Precondition: the shared monitor is the PC's primary display (Settings › System › Display › Make this my main display), or the switch steps below will not move the right monitor.
+1. First run creates `config.json` with the defaults above, shows the "no token" balloon and sets the tooltip to "SteamBar Agent (no token)"; `curl http://<pc-ip>:47830/status` from the Mac returns 401.
+2. Starting a second copy shows an "already running" message box and exits.
 3. With the token set and Reload Config: `curl -H "Authorization: Bearer <token>" http://<pc-ip>:47830/status` returns `online`, the PC's name, the Ethernet adapter's MAC (matches `getmac /v`), `steamRunning`; while a game runs, `runningAppId`.
 4. A wrong token returns 401; so does any path.
 5. `/games` lists installed games, most recently played first, with sensible `lastPlayed` values; a game still downloading shows `"installed": false`.
