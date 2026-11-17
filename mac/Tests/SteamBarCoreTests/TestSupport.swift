@@ -40,3 +40,24 @@ final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
         return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
     }
 }
+
+/// An isolated, empty UserDefaults suite.
+func makeDefaults() -> UserDefaults {
+    UserDefaults(suiteName: "SteamBarTests-\(UUID().uuidString)")!
+}
+
+final class InMemorySecretStore: SecretStore, @unchecked Sendable {
+    private let values = Locked<[String: String]>([:])
+
+    init(_ initial: [SecretAccount: String] = [:]) {
+        values.withValue { stored in
+            for (account, value) in initial { stored[account.rawValue] = value }
+        }
+    }
+
+    func string(for account: String) -> String? { values.current[account] }
+
+    func set(_ value: String?, for account: String) throws {
+        values.withValue { $0[account] = value }
+    }
+}
