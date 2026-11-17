@@ -65,6 +65,36 @@ final class HIDPPConnection {
         guard result == kIOReturnSuccess else { throw DeskHardwareError.hidWriteFailed(result) }
     }
 
+    private final class WriteState { var finished = false; var result: IOReturn = kIOReturnSuccess }
+
+    /// Sends an output report asynchronously and pumps the run loop until the device acknowledges it or
+    /// `timeout` passes. Throws on a failed write; a timeout throws `.timeout`.
+    func sendBounded(_ report: [UInt8], timeout: TimeInterval) throws {
+        let state = WriteState()
+        let callback: IOHIDReportCallback = { context, result, _, _, _, _, _ in
+            guard let context else { return }
+            let state = Unmanaged<WriteState>.fromOpaque(context).takeUnretainedValue()
+            state.result = result
+            state.finished = true
+        }
+        let deadline = Date().addingTimeInterval(timeout)
+        let started: IOReturn = report.withUnsafeBufferPointer { buffer in
+            let context = Unmanaged.passUnretained(state).toOpaque()
+            let result = IOHIDDeviceSetReportWithCallback(
+                device, kIOHIDReportTypeOutput, CFIndex(report[0]), buffer.baseAddress!, buffer.count,
+                timeout, callback, context)
+            guard result == kIOReturnSuccess else { return result }
+            // The report buffer and context must stay valid until the callback fires or we give up.
+            while !state.finished && Date() < deadline {
+                CFRunLoopRunInMode(.defaultMode, 0.02, true)
+            }
+            return state.finished ? state.result : kIOReturnTimeout
+        }
+        guard started == kIOReturnSuccess else {
+            throw started == kIOReturnTimeout ? DeskHardwareError.timeout : DeskHardwareError.hidWriteFailed(started)
+        }
+    }
+
     /// Runs the run loop until `parse` accepts an incoming report, or `timeout` passes.
     func awaitResponse<T>(timeout: TimeInterval, _ parse: ([UInt8]) -> T?) throws -> T {
         let deadline = Date().addingTimeInterval(timeout)

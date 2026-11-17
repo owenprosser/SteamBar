@@ -5,8 +5,10 @@
 public enum HIDPP {
     public static let longReportID: UInt8 = 0x11
     public static let longReportLength = 20
-    /// Device index for a device connected directly over Bluetooth (not via a receiver).
+    /// Default device index for a device connected directly over Bluetooth (not via a receiver).
+    /// Some firmware answers only to 0x00 instead; `HIDHostSwitcher` retries with `fallbackDeviceIndex`.
     public static let deviceIndex: UInt8 = 0xFF
+    public static let fallbackDeviceIndex: UInt8 = 0x00
     public static let changeHostFeature: UInt16 = 0x1814
     /// Arbitrary non-zero tag echoed in replies, so ours can be told apart from notifications.
     public static let softwareID: UInt8 = 0x0A
@@ -20,7 +22,9 @@ public enum HIDPP {
         case error(code: UInt8)
     }
 
-    static func request(featureIndex: UInt8, function: UInt8, params: [UInt8] = []) -> [UInt8] {
+    static func request(
+        deviceIndex: UInt8, featureIndex: UInt8, function: UInt8, params: [UInt8] = []
+    ) -> [UInt8] {
         var report = [UInt8](repeating: 0, count: longReportLength)
         report[0] = longReportID
         report[1] = deviceIndex
@@ -33,14 +37,16 @@ public enum HIDPP {
     }
 
     /// Root.getFeature(featureID): asks which index the device uses for `feature`.
-    public static func getFeatureRequest(_ feature: UInt16) -> [UInt8] {
-        request(featureIndex: rootFeatureIndex, function: 0, params: [UInt8(feature >> 8), UInt8(feature & 0xFF)])
+    public static func getFeatureRequest(_ feature: UInt16, deviceIndex: UInt8 = HIDPP.deviceIndex) -> [UInt8] {
+        request(deviceIndex: deviceIndex, featureIndex: rootFeatureIndex, function: 0, params: [UInt8(feature >> 8), UInt8(feature & 0xFF)])
     }
 
     /// ChangeHost.setCurrentHost: `channel` is the Easy-Switch number printed on the device (1–3).
-    public static func changeHostRequest(featureIndex: UInt8, channel: Int) -> [UInt8] {
+    public static func changeHostRequest(
+        featureIndex: UInt8, channel: Int, deviceIndex: UInt8 = HIDPP.deviceIndex
+    ) -> [UInt8] {
         precondition((1...3).contains(channel), "Easy-Switch channel must be 1–3")
-        return request(featureIndex: featureIndex, function: 1, params: [UInt8(channel - 1)])
+        return request(deviceIndex: deviceIndex, featureIndex: featureIndex, function: 1, params: [UInt8(channel - 1)])
     }
 
     /// Interprets a reply to `getFeatureRequest`; nil if the report is something else.

@@ -15,6 +15,39 @@ struct HIDPPTests {
         #expect(HIDPP.changeHostRequest(featureIndex: 0x09, channel: 1) == padded([0x11, 0xFF, 0x09, 0x1A, 0x00]))
     }
 
+    @Test func requestsHonourDeviceIndexOverride() {
+        #expect(HIDPP.getFeatureRequest(0x1814, deviceIndex: 0x00) == padded([0x11, 0x00, 0x00, 0x0A, 0x18, 0x14]))
+        #expect(
+            HIDPP.changeHostRequest(featureIndex: 0x0A, channel: 2, deviceIndex: 0x00)
+                == padded([0x11, 0x00, 0x0A, 0x1A, 0x01]))
+    }
+
+    @Test func retriesGetFeatureWithFallbackIndexOnTimeout() throws {
+        var sent: [UInt8] = []
+        var replies: [Result<HIDPP.GetFeatureResult, DeskHardwareError>] = [.failure(.timeout), .success(.index(9))]
+        let found = try HIDHostSwitcher.findChangeHostFeature(
+            deviceIndices: [0xFF, 0x00], send: { sent.append($0) },
+            awaitReply: { try replies.removeFirst().get() })
+        #expect(sent == [0xFF, 0x00])
+        #expect(found.deviceIndex == 0x00)
+        #expect(found.result == .index(9))
+    }
+
+    @Test func doesNotRetryWhenFirstIndexAnswers() throws {
+        var sent: [UInt8] = []
+        let found = try HIDHostSwitcher.findChangeHostFeature(
+            deviceIndices: [0xFF, 0x00], send: { sent.append($0) }, awaitReply: { .unsupported })
+        #expect(sent == [0xFF])
+        #expect(found.deviceIndex == 0xFF)
+    }
+
+    @Test func throwsTimeoutWhenBothIndicesTimeOut() {
+        #expect(throws: DeskHardwareError.timeout) {
+            try HIDHostSwitcher.findChangeHostFeature(
+                deviceIndices: [0xFF, 0x00], send: { _ in }, awaitReply: { throw DeskHardwareError.timeout })
+        }
+    }
+
     @Test func parsesFeatureIndex() {
         #expect(HIDPP.parseGetFeature(padded([0x11, 0xFF, 0x00, 0x0A, 0x09, 0x00, 0x01])) == .index(0x09))
     }

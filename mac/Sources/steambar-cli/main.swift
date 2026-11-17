@@ -35,6 +35,6 @@ do {
         usage()
     }
 } catch {
-    FileHandle.standardError.write(Data("error: \(error)\n".utf8))
+    FileHandle.standardError.write(Data("error: \(error.localizedDescription) (\(error))\n".utf8))
     exit(1)
 }
