@@ -53,8 +53,9 @@ public final class AppModel {
 
     public var settings: AppSettings { AppSettings.load(from: environment.defaults) }
 
+    /// Trimmed, since pasted keys and tokens often carry a stray space or newline.
     public func secret(_ account: SecretAccount) -> String {
-        environment.secrets.string(for: account.rawValue) ?? ""
+        (environment.secrets.string(for: account.rawValue) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     public func setSecret(_ value: String, for account: SecretAccount) {

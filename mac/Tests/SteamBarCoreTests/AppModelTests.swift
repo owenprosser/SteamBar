@@ -195,6 +195,29 @@ struct AppModelTests {
         #expect(fixture.display.inputs.current == [UInt16(AppSettings.defaultPCInput)])
     }
 
+    @Test func pastedSecretsAreTrimmedBeforeUse() async throws {
+        let fixture = Fixture()
+        fixture.defaults.set("7656", forKey: DefaultsKey.steamID)
+        try fixture.secrets.set(" KEY\n", for: SecretAccount.steamAPIKey.rawValue)
+        fixture.defaults.set("pc", forKey: DefaultsKey.agentHost)
+        try fixture.secrets.set("token \n", for: SecretAccount.agentToken.rawValue)
+        let http = FakeHTTPClient { request in
+            switch (request.url?.host, request.url?.path) {
+            case ("api.steampowered.com", _): (200, Data(steamJSON.utf8))
+            case (_, "/status"): (200, Data(statusJSON.utf8))
+            default: (404, Data())
+            }
+        }
+
+        _ = await fixture.model(http: http).testSteam()
+
+        let steamRequest = try #require(http.requests.first { $0.url?.host == "api.steampowered.com" })
+        let query = URLComponents(url: try #require(steamRequest.url), resolvingAgainstBaseURL: false)?.queryItems
+        #expect(query?.first { $0.name == "key" }?.value == "KEY")
+        let statusRequest = try #require(http.requests.first { $0.url?.path == "/status" })
+        #expect(statusRequest.value(forHTTPHeaderField: "Authorization") == "Bearer token")
+    }
+
     @Test func testSteamReportsCount() async throws {
         let fixture = Fixture()
         try fixture.configureSteam()
