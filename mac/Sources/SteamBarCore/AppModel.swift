@@ -1,0 +1,178 @@
+import DeskHardware
+import Foundation
+import Observation
+
+/// Everything AppModel talks to, so tests can substitute fakes.
+public struct AppEnvironment {
+    public var defaults: UserDefaults
+    public var secrets: any SecretStore
+    public var http: any HTTPClient
+    public var gameCache: GameCache
+    public var iconCache: IconCache
+    public var waker: any WakeSending
+    public var display: any DisplaySwitching
+    public var hosts: any HostSwitching
+    public var sleep: @Sendable (Duration) async throws -> Void
+    /// Shows a user notification (failures only).
+    public var notify: @MainActor (String) -> Void
+
+    public init(
+        defaults: UserDefaults, secrets: any SecretStore, http: any HTTPClient, gameCache: GameCache,
+        iconCache: IconCache, waker: any WakeSending, display: any DisplaySwitching, hosts: any HostSwitching,
+        sleep: @escaping @Sendable (Duration) async throws -> Void, notify: @escaping @MainActor (String) -> Void
+    ) {
+        self.defaults = defaults
+        self.secrets = secrets
+        self.http = http
+        self.gameCache = gameCache
+        self.iconCache = iconCache
+        self.waker = waker
+        self.display = display
+        self.hosts = hosts
+        self.sleep = sleep
+        self.notify = notify
+    }
+}
+
+/// State behind the menu and the Settings window.
+@MainActor
+@Observable
+public final class AppModel {
+    public private(set) var games: [Game]
+    public private(set) var icons: [Int: Data] = [:]
+    public private(set) var status = "PC: Unknown"
+    public private(set) var isBusy = false
+
+    @ObservationIgnored private let environment: AppEnvironment
+
+    public init(environment: AppEnvironment) {
+        self.environment = environment
+        games = environment.gameCache.load()
+    }
+
+    public var settings: AppSettings { AppSettings.load(from: environment.defaults) }
+
+    public func secret(_ account: SecretAccount) -> String {
+        environment.secrets.string(for: account.rawValue) ?? ""
+    }
+
+    public func setSecret(_ value: String, for account: SecretAccount) {
+        do {
+            try environment.secrets.set(value, for: account.rawValue)
+        } catch {
+            status = "Couldn't save to Keychain: \(error.localizedDescription)"
+        }
+    }
+
+    /// Reloads the game list from the agent and Steam, keeping the cached list if neither answers.
+    public func refresh() async {
+        let settings = settings
+        let agent = agent(for: settings)
+
+        var agentGames: [Game]?
+        var onlineAgent: AgentClient?
+        if let agent {
+            if let pcStatus = try? await agent.status() {
+                onlineAgent = agent
+                status = "PC: Online (\(pcStatus.hostname))"
+                agentGames = try? await agent.games()
+            } else {
+                status = "PC: Offline"
+            }
+        } else {
+            status = "PC: Not set up"
+        }
+        let webGames = try? await steam(for: settings)?.ownedGames()
+
+        if agentGames != nil || webGames != nil {
+            games = GameMerger.merge(agent: agentGames, web: webGames)
+            try? environment.gameCache.save(games)
+        }
+        for game in games where icons[game.appID] == nil {
+            icons[game.appID] = await environment.iconCache.iconData(for: game, agent: onlineAgent)
+        }
+    }
+
+    public func launch(_ game: Game) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        let settings = settings
+        guard let agent = agent(for: settings) else {
+            return fail("Launch failed: \(SteamBarError.notConfigured("PC host or agent token").localizedDescription)")
+        }
+        let controller = DeskController(
+            agent: agent, waker: environment.waker, display: environment.display, hosts: environment.hosts,
+            macAddress: MACAddress(settings.macAddress), sleep: environment.sleep)
+        do {
+            let failures = try await controller.launch(appID: game.appID, target: settings.target(for: .pc)) {
+                @MainActor [weak self] phase in
+                self?.status = phase.statusText(gameName: game.name)
+            }
+            report(failures, success: "Playing \(game.name) on PC")
+        } catch {
+            fail("Launch failed: \(error.localizedDescription)")
+        }
+    }
+
+    public func switchDeskToPC() async {
+        let display = environment.display
+        let hosts = environment.hosts
+        let target = settings.target(for: .pc)
+        let failures = await Task.detached {
+            DeskController.switchDesk(display: display, hosts: hosts, to: target)
+        }.value
+        report(failures, success: "Desk switched to PC")
+    }
+
+    /// Settings › PC › Connect: checks the agent and stores its MAC address for Wake-on-LAN.
+    public func connect() async -> String {
+        guard let agent = agent(for: settings) else { return "Enter the PC host and generate a token first." }
+        do {
+            let pcStatus = try await agent.status()
+            environment.defaults.set(pcStatus.macAddress, forKey: DefaultsKey.macAddress)
+            await refresh()
+            return "Connected to \(pcStatus.hostname)"
+        } catch {
+            return "Couldn't connect: \(error.localizedDescription)"
+        }
+    }
+
+    /// Settings › Steam › Test.
+    public func testSteam() async -> String {
+        guard let steam = steam(for: settings) else { return "Enter an API key and SteamID64 first." }
+        do {
+            let owned = try await steam.ownedGames()
+            await refresh()
+            return "Found \(owned.count) games."
+        } catch {
+            return "Steam request failed: \(error.localizedDescription)"
+        }
+    }
+
+    private func agent(for settings: AppSettings) -> AgentClient? {
+        let token = secret(.agentToken)
+        guard !token.isEmpty else { return nil }
+        return AgentClient(host: settings.agentHost, port: settings.agentPort, token: token, http: environment.http)
+    }
+
+    private func steam(for settings: AppSettings) -> SteamWebAPI? {
+        let key = secret(.steamAPIKey)
+        guard !key.isEmpty, !settings.steamID.isEmpty else { return nil }
+        return SteamWebAPI(http: environment.http, apiKey: key, steamID: settings.steamID)
+    }
+
+    private func report(_ failures: [DeskSwitchFailure], success: String) {
+        if failures.isEmpty {
+            status = success
+        } else {
+            fail("Desk switch incomplete — " + failures.map(\.message).joined(separator: "; "))
+        }
+    }
+
+    private func fail(_ message: String) {
+        status = message
+        environment.notify(message)
+    }
+}
