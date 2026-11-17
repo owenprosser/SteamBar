@@ -1,4 +1,5 @@
 import Foundation
+@testable import SteamBarCore
 
 /// Thread-safe box for test fakes that are shared with `@Sendable` code.
 final class Locked<Value>: @unchecked Sendable {
@@ -20,4 +21,22 @@ func makeTemporaryDirectory() -> URL {
     let url = FileManager.default.temporaryDirectory.appending(path: "SteamBarTests-\(UUID().uuidString)")
     try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
+}
+
+/// Records requests and answers each with `handler`'s (status code, body).
+final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
+    private let recorded = Locked<[URLRequest]>([])
+    private let handler: @Sendable (URLRequest) throws -> (Int, Data)
+
+    init(handler: @escaping @Sendable (URLRequest) throws -> (Int, Data)) {
+        self.handler = handler
+    }
+
+    var requests: [URLRequest] { recorded.current }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        recorded.withValue { $0.append(request) }
+        let (status, body) = try handler(request)
+        return (body, HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+    }
 }
