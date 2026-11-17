@@ -1,0 +1,60 @@
+"UserLocalConfigStore"
+{
+	"streaming_v2"
+	{
+		"EnableStreaming"		"1"
+	}
+	"friends"
+	{
+		"PersonaName"		"Player"
+		"communitypreferences"		"{\"content_descriptors\":[]}"
+	}
+	"Software"
+	{
+		"Valve"
+		{
+			"Steam"
+			{
+				"SmallMode"		"0"
+				"apps"
+				{
+					"1145350"
+					{
+						"LastPlayed"		"1763380000"
+						"Playtime"		"1520"
+						"cloud"
+						{
+							"last_sync_state"		"synchronized"
+						}
+						"autocloud"
+						{
+							"lastlaunch"		"1763380000"
+							"lastexit"		"1763390000"
+						}
+					}
+					"570"
+					{
+						"LastPlayed"		"1699000000"
+						"Playtime2wks"		"0"
+					}
+					"440"
+					{
+						"LastPlayed"		"1650000000"
+						"BadgeData"		""
+					}
+					"228980"
+					{
+						"cloud"
+						{
+							"quota_bytes"		"0"
+						}
+					}
+				}
+			}
+		}
+	}
+	"WebStorage"
+	{
+		"LibraryDisplaySize"		"1"
+	}
+}
