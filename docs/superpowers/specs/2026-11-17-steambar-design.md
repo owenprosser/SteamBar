@@ -1,0 +1,157 @@
+# SteamBar — Design
+
+**Date:** 2026-11-17
+**Status:** Approved
+
+## Summary
+
+SteamBar is a macOS menu bar app that lists recently played Steam games from a Windows PC and launches one on that PC. Launching also hands the shared desk over to the PC: the monitor input is switched via DDC/CI and the Logitech keyboard and mouse are switched to their PC Easy-Switch channel via HID++. When the game exits, a companion agent on the PC hands the desk back to the Mac.
+
+## Setup assumptions
+
+- One monitor shared by a Mac (Apple Silicon) and a Windows PC on different inputs.
+- Logitech MX Keys keyboard and a Logitech mouse, each paired over Bluetooth to both machines on separate Easy-Switch channels.
+- Both machines on the same LAN. The PC may be asleep or powered off; it supports Wake-on-LAN and logs a user in automatically so the agent starts.
+
+## Constraints that shape the design
+
+- Many monitors only accept DDC/CI commands on the **active** input, so only the machine currently shown can reliably switch the display away.
+- HID++ "Change Host" is sent over the device's **current** connection, so only the machine the keyboard/mouse is connected to can switch it.
+
+Therefore the design is symmetric: **the machine that currently owns the desk hands it off**. The Mac switches to the PC on launch; the PC agent switches back to the Mac on game exit. Orchestrating from only one side is not viable.
+
+## UI
+
+Only standard SwiftUI/AppKit controls; no custom visual design.
+
+- `MenuBarExtra` with `.menu` style (native menu):
+  - Recently played games (name + small icon), most recent first.
+  - Divider.
+  - "Switch Desk to PC".
+  - Status line, e.g. "PC: Online", "PC: Offline", "Launching Hades II…", "Launch failed: …".
+  - Divider.
+  - "Settings…", "Quit SteamBar".
+- Settings window built with `Form`.
+- Failures also posted via `UserNotifications`.
+
+## Components
+
+### macOS app (`mac/`, SwiftPM)
+
+- **SteamBar** (app target): `MenuBarExtra`, Settings window.
+- **SteamBarCore** (library):
+  - `GameLibrary` — merges the agent's game list (primary) with the Steam Web API `GetRecentlyPlayedGames` (fallback, used when the PC is offline or to fill gaps). Caches the merged list and icons to disk so the menu works while the PC is off.
+  - `AgentClient` — HTTP+JSON client for the agent.
+  - `WakeOnLAN` — builds and sends the magic packet.
+  - `DeskController` — launch state machine (see Launch flow).
+  - `Settings` — config model; secrets (agent token, Steam API key) stored in Keychain.
+- **DeskHardware** (library):
+  - `DisplaySwitcher` — sets VCP 0x60 (input source) via `IOAVService` (Apple Silicon DDC path).
+  - `LogitechSwitcher` — sends HID++ 2.0 Change Host (feature 0x1814) via `IOHIDManager` to configured devices.
+- Hardware and network sit behind protocols (`DisplaySwitching`, `HostSwitching`, `AgentAPI`) so logic is testable with fakes.
+
+### Windows agent (`windows/`, .NET 9)
+
+- **SteamBarAgent** — tray app started at user login; hosts the HTTP API (Kestrel minimal API); tray menu with "Switch Desk to Mac" and "Quit".
+- **SteamBarAgent.Core**:
+  - Game list from local Steam data: `LastPlayed` in `userdata/<id>/config/localconfig.vdf` and installed games from `steamapps/appmanifest_*.acf` across all library folders (`libraryfolders.vdf`). Icons from the Steam library cache.
+  - Launch via `steam://rungameid/<appId>`.
+  - Game watcher on `HKCU\Software\Valve\Steam\RunningAppID`, with a process-based fallback.
+  - Switch-back: DDC via dxva2 `SetVCPFeature` (VCP 0x60) and HID++ Change Host to the Mac channels.
+
+## Agent HTTP API
+
+Default port 47830. All requests require `Authorization: Bearer <token>`. LAN only; the host is configured explicitly in Settings (no discovery).
+
+| Method | Path | Result |
+|---|---|---|
+| GET | `/status` | `{ online, steamRunning, runningAppId? }` |
+| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` |
+| GET | `/games/{appId}/icon` | PNG |
+| POST | `/launch` `{ appId }` | 202; sets the launched-from-Mac flag |
+| POST | `/switch` `{ to: "mac" \| "pc" }` | Manual desk switch performed by the agent |
+
+## Launch flow (Mac)
+
+1. User picks a game.
+2. If `/status` is unreachable: send Wake-on-LAN, poll `/status` every 2 s, time out after 90 s.
+3. `POST /launch`.
+4. Poll `/status` until `runningAppId == appId`; time out after 60 s.
+5. Switch the display to the PC input, then switch keyboard and mouse to their PC channels.
+
+The desk only switches once the game is confirmed running, so a failed launch leaves the user on the Mac.
+
+## Exit flow (agent)
+
+When `RunningAppID` changes from non-zero to 0 and the launched-from-Mac flag is set:
+
+1. Switch the display to the Mac input.
+2. Switch keyboard and mouse to their Mac channels.
+3. Clear the flag.
+
+Games started directly on the PC never trigger a switch-back.
+
+## Manual switching
+
+- Mac menu: "Switch Desk to PC" (performed by the Mac).
+- Agent tray: "Switch Desk to Mac" (performed by the agent).
+
+## Error handling
+
+- Wake, launch, or running-confirmation timeout: notify, update the status line, perform no switch.
+- Display and device switches are independent steps: a DDC failure is reported but HID++ is still attempted, and vice versa.
+- Agent unreachable when the menu opens: show cached games and "PC: Offline"; picking a game still works (triggers Wake-on-LAN).
+- Steam API key or SteamID not configured: Web API fallback is skipped silently.
+
+## Configuration
+
+Mac Settings:
+- Agent host, PC MAC address, agent token
+- Steam Web API key, SteamID64
+- Monitor input codes for Mac and PC (VCP 0x60 values)
+- Per device (keyboard, mouse): identifier, Mac channel, PC channel
+
+Agent: JSON config file in `%APPDATA%\SteamBarAgent\` with token, port, monitor input codes, and per-device channels.
+
+No secrets or machine-specific values are committed to the repository.
+
+## Repository layout
+
+```
+SteamBar/
+├── mac/
+│   ├── Package.swift
+│   ├── Sources/SteamBar/
+│   ├── Sources/SteamBarCore/
+│   ├── Sources/DeskHardware/
+│   └── Tests/SteamBarCoreTests/
+├── windows/
+│   ├── SteamBarAgent.sln
+│   ├── SteamBarAgent/
+│   ├── SteamBarAgent.Core/
+│   └── SteamBarAgent.Tests/
+├── docs/superpowers/specs/
+└── README.md
+```
+
+Implementation plans live in `docs/superpowers/plans/` and are git-ignored.
+
+## Testing
+
+- Unit tests (Swift Testing on the Mac, xUnit on Windows) for pure logic: VDF/ACF parsing from fixture files, game list merge, the launch state machine including each timeout, the switch-back rule, HID++ packet construction, and Wake-on-LAN packet bytes.
+- Hardware and network behind protocols, replaced with fakes in tests.
+- Real DDC, HID++, and end-to-end behaviour verified with a manual checklist in the README.
+
+## First milestone: hardware spike
+
+Before building UI, confirm on the actual hardware:
+
+1. The monitor accepts VCP 0x60 input changes from the Mac (`IOAVService`) and from the PC (dxva2), and record the input codes.
+2. MX Keys and the mouse accept HID++ Change Host over Bluetooth from macOS and from Windows.
+
+## Out of scope
+
+- Global keyboard shortcuts.
+- Service discovery (Bonjour/mDNS).
+- Multiple PCs or monitors.
+- Non-Steam launchers.

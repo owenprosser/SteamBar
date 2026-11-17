@@ -1,0 +1,22 @@
+.DS_Store
+
+# Planning docs (local only)
+docs/superpowers/plans/
+
+# Swift / Xcode
+build/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+
+# .NET
+bin/
+obj/
+*.user
+.vs/
+TestResults/
+
+# Local config / secrets
+*.local.json
+.env
