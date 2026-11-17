@@ -1,3 +1,4 @@
+import DeskHardware
 import Foundation
 @testable import SteamBarCore
 
@@ -59,5 +60,62 @@ final class InMemorySecretStore: SecretStore, @unchecked Sendable {
 
     func set(_ value: String?, for account: String) throws {
         values.withValue { $0[account] = value }
+    }
+}
+
+func onlineStatus(running appID: Int? = nil) -> AgentStatus {
+    AgentStatus(online: true, hostname: "GAMING-PC", macAddress: "AA:BB:CC:DD:EE:FF",
+                steamRunning: true, runningAppID: appID)
+}
+
+/// Answers `status()` from a script: each call takes the next entry, the last entry repeats.
+/// A nil entry means the PC is unreachable.
+final class FakeAgent: AgentAPI, @unchecked Sendable {
+    private let script: Locked<[AgentStatus?]>
+    let launched = Locked<[Int]>([])
+    private let gameList: [Game]
+
+    init(statuses: [AgentStatus?], games: [Game] = []) {
+        precondition(!statuses.isEmpty)
+        script = Locked(statuses)
+        gameList = games
+    }
+
+    func status() async throws -> AgentStatus {
+        let next = script.withValue { list in list.count > 1 ? list.removeFirst() : list[0] }
+        guard let next else { throw URLError(.cannotConnectToHost) }
+        return next
+    }
+
+    func games() async throws -> [Game] { gameList }
+
+    func launch(appID: Int) async throws { launched.withValue { $0.append(appID) } }
+
+    func icon(appID: Int) async throws -> Data { throw URLError(.fileDoesNotExist) }
+}
+
+final class FakeWaker: WakeSending, @unchecked Sendable {
+    let woken = Locked<[MACAddress]>([])
+    func wake(_ mac: MACAddress) throws { woken.withValue { $0.append(mac) } }
+}
+
+struct FakeFailure: Error, LocalizedError {
+    var errorDescription: String? { "boom" }
+}
+
+final class FakeDisplay: DisplaySwitching, @unchecked Sendable {
+    let inputs = Locked<[UInt16]>([])
+    let fails: Bool
+    init(fails: Bool = false) { self.fails = fails }
+    func setInput(_ value: UInt16) throws {
+        if fails { throw FakeFailure() }
+        inputs.withValue { $0.append(value) }
+    }
+}
+
+final class FakeHosts: HostSwitching, @unchecked Sendable {
+    let switches = Locked<[DeviceTarget]>([])
+    func switchHost(productID: Int, toChannel channel: Int) throws {
+        switches.withValue { $0.append(DeviceTarget(productID: productID, channel: channel)) }
     }
 }
