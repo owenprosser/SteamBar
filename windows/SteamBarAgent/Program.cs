@@ -13,6 +13,14 @@ internal static class Program
             return;
         }
         ApplicationConfiguration.Initialize();
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) =>
+        {
+            AgentLog.Write($"Unhandled UI exception: {e.Exception}");
+            MessageBox.Show($"SteamBar Agent hit an unexpected error and is still running:\n{e.Exception.Message}",
+                "SteamBar Agent", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => AgentLog.Write($"Unhandled exception: {e.ExceptionObject}");
         Application.Run(new TrayApp());
     }
 }

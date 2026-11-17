@@ -193,6 +193,17 @@ public class HidppChangeHostTests
     }
 
     [Fact]
+    public void ReplyFromIndexFFDuringTheZeroPhaseSwitchesOnFF()
+    {
+        // 0xFF request times out; the 0xFF reply then arrives while waiting on the 0x00 request.
+        var transport = new FakeTransport(null, HidppTests.Padded(0x11, 0xFF, 0x00, 0x0A, 0x09));
+
+        HidppChangeHost.Send(transport, channel: 1, Timeout);
+
+        Assert.Equal(HidppTests.Padded(0x11, 0xFF, 0x09, 0x1A, 0x00), transport.Written[^1]);
+    }
+
+    [Fact]
     public void NoReplyOnEitherIndexSendsNoChangeHost()
     {
         var transport = new FakeTransport();

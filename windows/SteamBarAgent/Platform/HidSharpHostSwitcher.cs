@@ -34,7 +34,7 @@ public sealed class HidSharpHostSwitcher : IHostSwitcher
                 HidppChangeHost.Send(transport, channel, HidppChangeHost.DefaultTimeout);
                 return;
             }
-            catch (Exception ex) when (ex is HidppException or IOException or UnauthorizedAccessException)
+            catch (Exception ex) when (ex is HidppException or IOException or UnauthorizedAccessException or TimeoutException)
             {
                 lastError = ex;
             }
@@ -51,8 +51,16 @@ public sealed class HidSharpHostSwitcher : IHostSwitcher
         }
         catch (Exception)
         {
-            // HidSharp throws various exception types for collections it can't describe.
-            return false;
+            // HidSharp throws various exception types for collections it can't describe; fall back to
+            // the report length alone, as Hidpp.IsLongReportCollection does for empty usages.
+            try
+            {
+                return device.GetMaxOutputReportLength() == Hidpp.LongReportLength;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
         }
     }
 

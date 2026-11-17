@@ -38,7 +38,7 @@ public static class AgentApi
     /// <summary>Builds (but does not start) the Kestrel server listening on <paramref name="address"/>:<paramref name="port"/>.</summary>
     public static WebApplication Build(AgentServices services, IPAddress address, int port)
     {
-        var builder = WebApplication.CreateSlimBuilder();
+        var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
         builder.Logging.ClearProviders();
         builder.WebHost.UseKestrel(options => options.Listen(address, port));
         var app = builder.Build();

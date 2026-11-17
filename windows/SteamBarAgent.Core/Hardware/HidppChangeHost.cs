@@ -44,7 +44,7 @@ public static class HidppChangeHost
         }
     }
 
-    /// <summary>Returns the device index that answered and its feature index; null on timeout; throws on unsupported or error.</summary>
+    /// <summary>Returns the device index the reply came from (report[1]) and its feature index; null on timeout; throws on unsupported or error.</summary>
     private static (byte DeviceIndex, byte FeatureIndex)? LookUpFeature(IHidppTransport transport, byte deviceIndex, TimeSpan timeout)
     {
         var getFeature = Hidpp.GetFeatureRequest(Hidpp.ChangeHostFeature);
@@ -70,7 +70,7 @@ public static class HidppChangeHost
                 case GetFeatureStatus.Error:
                     throw new HidppException($"HID++ error 0x{result.Value.Value:X2} from getFeature");
                 case GetFeatureStatus.Index:
-                    return (deviceIndex, result.Value.Value);
+                    return (report[1], result.Value.Value); // reply's device index, which may differ from the one asked
             }
         }
     }

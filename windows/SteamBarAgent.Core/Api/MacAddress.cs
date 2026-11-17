@@ -46,8 +46,18 @@ public sealed class SystemNetworkInfo : INetworkInfo
 {
     public string HostName => Environment.MachineName;
 
-    public string MacAddressFor(IPAddress? localAddress) =>
-        MacAddress.ForLocalAddress(localAddress, NetworkInterface.GetAllNetworkInterfaces().Select(nic => new AdapterInfo(
-            nic.GetIPProperties().UnicastAddresses.Select(unicast => unicast.Address).ToList(),
-            nic.GetPhysicalAddress().GetAddressBytes())));
+    public string MacAddressFor(IPAddress? localAddress)
+    {
+        try
+        {
+            return MacAddress.ForLocalAddress(localAddress, NetworkInterface.GetAllNetworkInterfaces().Select(nic => new AdapterInfo(
+                nic.GetIPProperties().UnicastAddresses.Select(unicast => unicast.Address).ToList(),
+                nic.GetPhysicalAddress().GetAddressBytes())).ToList());
+        }
+        catch (Exception ex) when (ex is NetworkInformationException or InvalidOperationException or NotSupportedException
+                                       or PlatformNotSupportedException or System.ComponentModel.Win32Exception)
+        {
+            return ""; // the MAC is only used for Wake-on-LAN; never fail /status over it
+        }
+    }
 }

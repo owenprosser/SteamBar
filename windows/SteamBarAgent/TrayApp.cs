@@ -24,7 +24,17 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Reload Config", null, async (_, _) => await ApplyConfigAsync(reload: true));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => Quit());
-        menu.Opening += (_, _) => _startAtLogin.Checked = StartAtLogin.IsEnabled;
+        menu.Opening += (_, _) =>
+        {
+            try
+            {
+                _startAtLogin.Checked = StartAtLogin.IsEnabled;
+            }
+            catch (Exception ex)
+            {
+                AgentLog.Write($"Read Start at Login: {ex}");
+            }
+        };
 
         // The menu is a Control, so WinForms has installed its synchronization context by now.
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
@@ -36,9 +46,17 @@ internal sealed class TrayApp : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true,
         };
-        _host.Notify += (title, text) => _ui.Post(_ => ShowBalloon(title, text, ToolTipIcon.Info), null);
+        _host.Notify += (title, text, succeeded) =>
+            _ui.Post(_ => ShowBalloon(title, text, succeeded ? ToolTipIcon.Info : ToolTipIcon.Warning), null);
 
-        StartAtLogin.RefreshPath();
+        try
+        {
+            StartAtLogin.RefreshPath();
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Write($"Refresh Start at Login path: {ex}");
+        }
         _ = ApplyConfigAsync(reload: false);
     }
 
@@ -54,7 +72,9 @@ internal sealed class TrayApp : ApplicationContext
             AgentLog.Write($"Apply config: {ex}");
             error = ex.Message;
         }
-        _icon.Text = _host.IsServing ? $"SteamBar Agent (port {_host.Config.Port})" : "SteamBar Agent (not listening)";
+        _icon.Text = !_host.IsServing ? "SteamBar Agent (not listening)"
+            : !_host.Config.HasToken ? "SteamBar Agent (no token)"
+            : $"SteamBar Agent (port {_host.Config.Port})";
         if (error is not null)
         {
             ShowBalloon("SteamBar Agent: config problem", error, ToolTipIcon.Error);
@@ -109,7 +129,15 @@ internal sealed class TrayApp : ApplicationContext
         catch (Win32Exception)
         {
             // No app is associated with .json files.
-            Process.Start(new ProcessStartInfo("notepad.exe", $"\"{_host.ConfigPath}\""))?.Dispose();
+            try
+            {
+                Process.Start(new ProcessStartInfo("notepad.exe", $"\"{_host.ConfigPath}\""))?.Dispose();
+            }
+            catch (Exception ex)
+            {
+                AgentLog.Write($"Open config in notepad: {ex}");
+                ShowBalloon("Open Config", $"Couldn't open {_host.ConfigPath}: {ex.Message}", ToolTipIcon.Error);
+            }
         }
     }
 
@@ -120,7 +148,14 @@ internal sealed class TrayApp : ApplicationContext
     {
         _icon.Visible = false;
         // Stop the server off the UI thread so its shutdown can't deadlock on this thread's context.
-        Task.Run(() => _host.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
+        try
+        {
+            Task.Run(() => _host.DisposeAsync().AsTask()).Wait(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception ex)
+        {
+            AgentLog.Write($"Quit: {ex}");
+        }
         ExitThread();
     }
 

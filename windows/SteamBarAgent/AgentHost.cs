@@ -40,8 +40,8 @@ internal sealed class AgentHost : IAsyncDisposable
             TimeProvider.System);
     }
 
-    /// <summary>Title and text of something the user should see (shown as a tray balloon).</summary>
-    public event Action<string, string>? Notify;
+    /// <summary>Title, text and success flag of something the user should see (shown as a tray balloon).</summary>
+    public event Action<string, string, bool>? Notify;
 
     public AgentConfig Config => Volatile.Read(ref _config);
 
@@ -91,6 +91,7 @@ internal sealed class AgentHost : IAsyncDisposable
             _server = server;
             _serverPort = config.Port;
             AgentLog.Write($"Listening on 0.0.0.0:{config.Port}");
+            AgentLog.Write("If the Mac can't connect, check Windows Firewall (see README)");
             return null;
         }
         finally
@@ -120,7 +121,7 @@ internal sealed class AgentHost : IAsyncDisposable
                     {
                         AgentLog.Write("Game launched from the Mac exited; switching desk to Mac");
                         var report = SwitchToMac();
-                        Notify?.Invoke("Desk switched to Mac", Describe(report));
+                        Notify?.Invoke(report.Succeeded ? "Desk switched to Mac" : "Desk switch had problems", Describe(report), report.Succeeded);
                     }
                 }
                 catch (Exception ex)
