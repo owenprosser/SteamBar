@@ -32,15 +32,30 @@ public struct Keychain: SecretStore {
     }
 
     public func set(_ value: String?, for account: String) throws {
-        let deleteStatus = SecItemDelete(baseQuery(account) as CFDictionary)
-        guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
-            throw SteamBarError.keychain(deleteStatus)
+        guard let value, !value.isEmpty else {
+            let deleteStatus = SecItemDelete(baseQuery(account) as CFDictionary)
+            guard deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound else {
+                throw SteamBarError.keychain(deleteStatus)
+            }
+            return
         }
-        guard let value, !value.isEmpty else { return }
-        var query = baseQuery(account)
-        query[kSecValueData as String] = Data(value.utf8)
-        let addStatus = SecItemAdd(query as CFDictionary, nil)
-        guard addStatus == errSecSuccess else { throw SteamBarError.keychain(addStatus) }
+        let data = Data(value.utf8)
+        // Update in place so the existing secret survives a failed write.
+        var status = SecItemUpdate(
+            baseQuery(account) as CFDictionary,
+            [kSecValueData as String: data] as CFDictionary)
+        if status == errSecItemNotFound {
+            var query = baseQuery(account)
+            query[kSecValueData as String] = data
+            status = SecItemAdd(query as CFDictionary, nil)
+            // Another writer added the item between the update and the add.
+            if status == errSecDuplicateItem {
+                status = SecItemUpdate(
+                    baseQuery(account) as CFDictionary,
+                    [kSecValueData as String: data] as CFDictionary)
+            }
+        }
+        guard status == errSecSuccess else { throw SteamBarError.keychain(status) }
     }
 
     private func baseQuery(_ account: String) -> [String: Any] {

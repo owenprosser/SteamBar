@@ -75,6 +75,7 @@ struct SecretsTests {
 
     @Test func keychainRoundTripAndDelete() throws {
         let keychain = Keychain(service: "com.owenprosser.SteamBar.tests.\(UUID().uuidString)")
+        defer { try? keychain.set(nil, for: "token") }
         #expect(keychain.string(for: "token") == nil)
 
         try keychain.set("first", for: "token")
@@ -84,6 +85,10 @@ struct SecretsTests {
         #expect(keychain.string(for: "token") == "second")
 
         try keychain.set(nil, for: "token")
+        #expect(keychain.string(for: "token") == nil)
+
+        try keychain.set("third", for: "token")
+        try keychain.set("", for: "token")
         #expect(keychain.string(for: "token") == nil)
     }
 }
