@@ -73,10 +73,10 @@ Default port 47830. All requests require `Authorization: Bearer <token>`. LAN on
 | Method | Path | Result |
 |---|---|---|
 | GET | `/status` | `{ online, hostname, macAddress, steamRunning, runningAppId? }` — `macAddress` is that of the adapter that served the request |
-| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` — `lastPlayed` in Unix seconds, 0 if never played |
-| GET | `/games/{appId}/icon` | PNG |
+| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` — installed games only (those with an app manifest); `lastPlayed` in Unix seconds, 0 if never played |
+| GET | `/games/{appId}/icon` | Image bytes from Steam's library cache (usually JPEG, with matching Content-Type); 404 if none |
 | POST | `/launch` `{ appId }` | 202; sets the launched-from-Mac flag |
-| POST | `/switch` `{ to: "mac" \| "pc" }` | Manual desk switch performed by the agent |
+| POST | `/switch` `{ to: "mac" \| "pc" }` | Manual desk switch performed by the agent; 200 `{switched, failures}`, 500 if any step failed, 400 for a bad `to` |
 
 ## Launch flow (Mac)
 
@@ -96,7 +96,7 @@ When `RunningAppID` changes from non-zero to 0 and the launched-from-Mac flag is
 2. Switch keyboard and mouse to their Mac channels.
 3. Clear the flag.
 
-Games started directly on the PC never trigger a switch-back.
+Games started directly on the PC never trigger a switch-back. The launched-from-Mac flag expires if no game starts within 3 minutes, so a failed launch cannot later switch away from a game started on the PC.
 
 ## Manual switching
 
