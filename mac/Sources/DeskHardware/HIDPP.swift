@@ -59,4 +59,11 @@ public enum HIDPP {
         guard report[2] == rootFeatureIndex, report[3] == requestFunctionByte else { return nil }
         return report[4] == 0 ? .unsupported : .index(report[4])
     }
+
+    /// Like `parseGetFeature`, but also returns the device index the reply came from (`report[1]`),
+    /// which is the index to use for the follow-up request.
+    public static func parseGetFeatureReply(_ report: [UInt8]) -> (deviceIndex: UInt8, result: GetFeatureResult)? {
+        guard let result = parseGetFeature(report) else { return nil }
+        return (report[1], result)
+    }
 }

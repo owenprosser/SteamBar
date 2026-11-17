@@ -18,7 +18,7 @@ public struct HIDHostSwitcher: HostSwitching {
         let (deviceIndex, result) = try Self.findChangeHostFeature(
             deviceIndices: [HIDPP.deviceIndex, HIDPP.fallbackDeviceIndex],
             send: { try connection.send(HIDPP.getFeatureRequest(HIDPP.changeHostFeature, deviceIndex: $0)) },
-            awaitReply: { try connection.awaitResponse(timeout: Self.replyTimeout, HIDPP.parseGetFeature) })
+            awaitReply: { try connection.awaitResponse(timeout: Self.replyTimeout, HIDPP.parseGetFeatureReply) })
         switch result {
         case .index(let featureIndex):
             // The device drops the Bluetooth link as it switches, so this write may fail or never be
@@ -38,16 +38,16 @@ public struct HIDHostSwitcher: HostSwitching {
     }
 
     /// Sends getFeature with each device index in turn, moving on only after a `.timeout`.
-    /// Returns the index that answered and its reply; throws `.timeout` if none did.
+    /// Returns the index the reply came from (its `report[1]`, which may differ from the one asked) and the reply; throws `.timeout` if none did.
     static func findChangeHostFeature(
         deviceIndices: [UInt8],
         send: (UInt8) throws -> Void,
-        awaitReply: () throws -> HIDPP.GetFeatureResult
+        awaitReply: () throws -> (deviceIndex: UInt8, result: HIDPP.GetFeatureResult)
     ) throws -> (deviceIndex: UInt8, result: HIDPP.GetFeatureResult) {
         for index in deviceIndices {
             try send(index)
             do {
-                return (index, try awaitReply())
+                return try awaitReply()
             } catch DeskHardwareError.timeout {
                 continue
             }

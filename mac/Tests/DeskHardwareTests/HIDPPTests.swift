@@ -24,7 +24,7 @@ struct HIDPPTests {
 
     @Test func retriesGetFeatureWithFallbackIndexOnTimeout() throws {
         var sent: [UInt8] = []
-        var replies: [Result<HIDPP.GetFeatureResult, DeskHardwareError>] = [.failure(.timeout), .success(.index(9))]
+        var replies: [Result<(deviceIndex: UInt8, result: HIDPP.GetFeatureResult), DeskHardwareError>] = [.failure(.timeout), .success((deviceIndex: 0x00, result: .index(9)))]
         let found = try HIDHostSwitcher.findChangeHostFeature(
             deviceIndices: [0xFF, 0x00], send: { sent.append($0) },
             awaitReply: { try replies.removeFirst().get() })
@@ -36,9 +36,31 @@ struct HIDPPTests {
     @Test func doesNotRetryWhenFirstIndexAnswers() throws {
         var sent: [UInt8] = []
         let found = try HIDHostSwitcher.findChangeHostFeature(
-            deviceIndices: [0xFF, 0x00], send: { sent.append($0) }, awaitReply: { .unsupported })
+            deviceIndices: [0xFF, 0x00], send: { sent.append($0) }, awaitReply: { (deviceIndex: 0xFF, result: .unsupported) })
         #expect(sent == [0xFF])
         #expect(found.deviceIndex == 0xFF)
+    }
+
+    @Test func usesTheAnsweringDeviceIndexNotTheOneAsked() throws {
+        // Asked on 0x00 would be wrong if the 0xFF reply arrives late, during the 0x00 phase.
+        var sent: [UInt8] = []
+        var replies: [Result<(deviceIndex: UInt8, result: HIDPP.GetFeatureResult), DeskHardwareError>] = [
+            .failure(.timeout),
+            .success(HIDPP.parseGetFeatureReply(padded([0x11, 0xFF, 0x00, 0x0A, 0x09, 0x00, 0x01]))!),
+        ]
+        let found = try HIDHostSwitcher.findChangeHostFeature(
+            deviceIndices: [0xFF, 0x00], send: { sent.append($0) },
+            awaitReply: { try replies.removeFirst().get() })
+        #expect(sent == [0xFF, 0x00])
+        #expect(found.deviceIndex == 0xFF)
+        #expect(found.result == .index(9))
+    }
+
+    @Test func parseReplyReturnsReportDeviceIndex() {
+        let reply = HIDPP.parseGetFeatureReply(padded([0x11, 0x00, 0x00, 0x0A, 0x09, 0x00, 0x01]))
+        #expect(reply?.deviceIndex == 0x00)
+        #expect(reply?.result == .index(9))
+        #expect(HIDPP.parseGetFeatureReply([0x10, 0xFF, 0x00]) == nil)
     }
 
     @Test func throwsTimeoutWhenBothIndicesTimeOut() {
