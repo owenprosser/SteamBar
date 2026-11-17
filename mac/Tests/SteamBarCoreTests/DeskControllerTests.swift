@@ -136,6 +136,15 @@ struct DeskControllerTests {
         #expect(harness.agent.launched.current.isEmpty)
     }
 
+    @Test func unexpectedErrorOnInitialStatusIsRethrownNotTreatedAsOffline() async {
+        let harness = Harness(statuses: [onlineStatus()], statusError: FakeFailure())
+
+        await #expect(throws: FakeFailure.self) { try await harness.launch() }
+
+        #expect(harness.waker.woken.current.isEmpty)
+        #expect(harness.agent.launched.current.isEmpty)
+    }
+
     @Test func phaseText() {
         #expect(LaunchPhase.waking.statusText(gameName: "Hades II") == "Waking PC…")
         #expect(LaunchPhase.launching.statusText(gameName: "Hades II") == "Launching Hades II…")

@@ -44,6 +44,7 @@ public final class AppModel {
     public private(set) var isBusy = false
 
     @ObservationIgnored private let environment: AppEnvironment
+    @ObservationIgnored private var isRefreshing = false
 
     public init(environment: AppEnvironment) {
         self.environment = environment
@@ -65,19 +66,27 @@ public final class AppModel {
     }
 
     /// Reloads the game list from the agent and Steam, keeping the cached list if neither answers.
+    /// Skipped while a launch or another refresh is running.
     public func refresh() async {
+        guard !isBusy, !isRefreshing else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+
         let settings = settings
         let agent = agent(for: settings)
 
         var agentGames: [Game]?
         var onlineAgent: AgentClient?
         if let agent {
-            if let pcStatus = try? await agent.status() {
+            do {
+                let pcStatus = try await agent.status()
                 onlineAgent = agent
                 status = "PC: Online (\(pcStatus.hostname))"
                 agentGames = try? await agent.games()
-            } else {
+            } catch is URLError {
                 status = "PC: Offline"
+            } catch {
+                status = "PC: Error (\(error.localizedDescription))"
             }
         } else {
             status = "PC: Not set up"
@@ -145,7 +154,7 @@ public final class AppModel {
         do {
             let owned = try await steam.ownedGames()
             await refresh()
-            return "Found \(owned.count) games."
+            return "Found \(owned.count) \(owned.count == 1 ? "game" : "games")."
         } catch {
             return "Steam request failed: \(error.localizedDescription)"
         }
@@ -159,8 +168,9 @@ public final class AppModel {
 
     private func steam(for settings: AppSettings) -> SteamWebAPI? {
         let key = secret(.steamAPIKey)
-        guard !key.isEmpty, !settings.steamID.isEmpty else { return nil }
-        return SteamWebAPI(http: environment.http, apiKey: key, steamID: settings.steamID)
+        let steamID = settings.steamID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !key.isEmpty, !steamID.isEmpty else { return nil }
+        return SteamWebAPI(http: environment.http, apiKey: key, steamID: steamID)
     }
 
     private func report(_ failures: [DeskSwitchFailure], success: String) {

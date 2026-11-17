@@ -42,10 +42,22 @@ final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
     }
 }
 
-/// An isolated, empty UserDefaults suite.
-func makeDefaults() -> UserDefaults {
-    UserDefaults(suiteName: "SteamBarTests-\(UUID().uuidString)")!
+/// UserDefaults kept entirely in memory, so tests never write plists to ~/Library/Preferences.
+final class InMemoryDefaults: UserDefaults, @unchecked Sendable {
+    private let store = Locked<[String: Any]>([:])
+
+    init() { super.init(suiteName: nil)! }
+
+    override func object(forKey key: String) -> Any? { store.withValue { $0[key] } }
+    override func string(forKey key: String) -> String? { object(forKey: key) as? String }
+    override func set(_ value: Any?, forKey key: String) { store.withValue { $0[key] = value } }
+    override func set(_ value: Int, forKey key: String) { set(value as Any, forKey: key) }
+    override func set(_ value: Bool, forKey key: String) { set(value as Any, forKey: key) }
+    override func removeObject(forKey key: String) { store.withValue { $0[key] = nil } }
 }
+
+/// An isolated, empty UserDefaults.
+func makeDefaults() -> UserDefaults { InMemoryDefaults() }
 
 final class InMemorySecretStore: SecretStore, @unchecked Sendable {
     private let values = Locked<[String: String]>([:])

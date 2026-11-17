@@ -32,13 +32,15 @@ private struct Fixture {
     let hosts = FakeHosts()
     let notifications = Locked<[String]>([])
 
-    func model(http: any HTTPClient = fullHTTP) -> AppModel {
+    func model(
+        http: any HTTPClient = fullHTTP, sleep: @escaping @Sendable (Duration) async throws -> Void = { _ in }
+    ) -> AppModel {
         let notifications = notifications
         return AppModel(environment: AppEnvironment(
             defaults: defaults, secrets: secrets, http: http, gameCache: cache,
             iconCache: IconCache(directory: makeTemporaryDirectory(), http: http),
             waker: FakeWaker(), display: display, hosts: hosts,
-            sleep: { _ in },
+            sleep: sleep,
             notify: { message in notifications.withValue { $0.append(message) } }))
     }
 
@@ -94,6 +96,57 @@ struct AppModelTests {
         #expect(model.status == "PC: Offline")
     }
 
+    @Test func nonNetworkStatusFailureShowsError() async throws {
+        let fixture = Fixture()
+        try fixture.configureAgent()
+        let http = FakeHTTPClient { _ in (200, Data("not json".utf8)) }
+        let model = fixture.model(http: http)
+
+        await model.refresh()
+
+        #expect(model.status.hasPrefix("PC: Error ("))
+    }
+
+    @Test func concurrentRefreshDoesNotDoubleFetch() async throws {
+        let fixture = Fixture()
+        try fixture.configureSteam()
+        let http = FakeHTTPClient { _ in (200, Data(steamJSON.utf8)) }
+        let model = fixture.model(http: http)
+
+        async let first: Void = model.refresh()
+        async let second: Void = model.refresh()
+        _ = await (first, second)
+
+        #expect(http.requests.filter { $0.url?.host == "api.steampowered.com" }.count == 1)
+    }
+
+    @Test func refreshDuringLaunchLeavesLaunchStatusAlone() async throws {
+        let fixture = Fixture()
+        try fixture.configureAgent()
+        try fixture.configureSteam()
+        let statusCalls = Locked(0)
+        let http = FakeHTTPClient { request in
+            switch (request.url?.host, request.url?.path) {
+            case ("api.steampowered.com", _): return (200, Data(steamJSON.utf8))
+            case (_, "/status"):
+                // 1: initial check, 2: first poll (game not running yet), 3+: game running.
+                let call = statusCalls.withValue { $0 += 1; return $0 }
+                let running = call >= 3 ? "1145350" : "null"
+                return (200, Data(statusJSON.replacingOccurrences(of: "1145350", with: running).utf8))
+            default: return (202, Data())
+            }
+        }
+        let box = Locked<AppModel?>(nil)
+        let model = fixture.model(http: http, sleep: { _ in await box.current?.refresh() })
+        box.withValue { $0 = model }
+
+        await model.launch(Game(appID: 1145350, name: "Hades II", lastPlayed: nil, iconURL: nil))
+
+        #expect(model.status == "Playing Hades II on PC")
+        #expect(statusCalls.current == 3)
+        #expect(http.requests.allSatisfy { $0.url?.host != "api.steampowered.com" })
+    }
+
     @Test func connectStoresMACAddress() async throws {
         let fixture = Fixture()
         try fixture.configureAgent()
@@ -145,6 +198,6 @@ struct AppModelTests {
     @Test func testSteamReportsCount() async throws {
         let fixture = Fixture()
         try fixture.configureSteam()
-        #expect(await fixture.model().testSteam() == "Found 1 games.")
+        #expect(await fixture.model().testSteam() == "Found 1 game.")
     }
 }

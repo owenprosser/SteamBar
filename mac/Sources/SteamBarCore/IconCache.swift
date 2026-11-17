@@ -16,7 +16,7 @@ public actor IconCache {
         if let cached = try? Data(contentsOf: file) { return cached }
 
         var data: Data?
-        if let url = game.iconURL, let result = try? await http.send(URLRequest(url: url)),
+        if let url = game.iconURL, let result = try? await http.send(URLRequest(url: url, timeoutInterval: 10)),
            result.1.statusCode == 200 {
             data = result.0
         } else if let agent {

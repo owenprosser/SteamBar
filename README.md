@@ -42,5 +42,5 @@ Open the menu bar icon › Settings…
 6. Generate twice: the second time asks for confirmation. Copy puts the token on the clipboard.
 7. Display: choosing Custom… shows a hex field; the value survives reopening Settings.
 8. Devices: turning off "Switch with desk" disables that device's fields.
-9. "Switch Desk to PC" shows "Desk switched to PC" (placeholder switching; check Console.app for `DeskHardware` log lines).
+9. "Switch Desk to PC" makes the menu's status line show "Desk switched to PC"; the placeholder log lines show the input code and product IDs in Console.app (subsystem `com.owenprosser.SteamBar`, category `DeskHardware`).
 10. Launch at login toggles and survives reopening Settings.

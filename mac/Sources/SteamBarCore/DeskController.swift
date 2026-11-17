@@ -64,10 +64,7 @@ public struct DeskController: Sendable {
         var reachable = true
         do {
             _ = try await agent.status()
-        } catch let error as SteamBarError {
-            if case .httpStatus = error { throw error }
-            reachable = false
-        } catch {
+        } catch is URLError {
             reachable = false
         }
         if !reachable {
