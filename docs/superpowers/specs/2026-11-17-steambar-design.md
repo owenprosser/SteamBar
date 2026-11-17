@@ -73,7 +73,7 @@ Default port 47830. All requests require `Authorization: Bearer <token>`. LAN on
 | Method | Path | Result |
 |---|---|---|
 | GET | `/status` | `{ online, hostname, macAddress, steamRunning, runningAppId? }` — `macAddress` is that of the adapter that served the request |
-| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` |
+| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` — `lastPlayed` in Unix seconds, 0 if never played |
 | GET | `/games/{appId}/icon` | PNG |
 | POST | `/launch` `{ appId }` | 202; sets the launched-from-Mac flag |
 | POST | `/switch` `{ to: "mac" \| "pc" }` | Manual desk switch performed by the agent |
