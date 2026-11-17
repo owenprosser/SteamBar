@@ -1,7 +1,8 @@
 import SteamBarCore
 import SwiftUI
 
-/// Edits an integer as hex ("0x0F"). Text that doesn't parse leaves the value unchanged.
+/// Edits an integer as hex ("0x0F"). Text that doesn't parse leaves the value unchanged; a value set
+/// elsewhere (e.g. by Detect) replaces the text.
 struct HexField: View {
     let title: String
     @Binding var value: Int
@@ -12,6 +13,9 @@ struct HexField: View {
             .onAppear { text = InputPreset.hex(value) }
             .onChange(of: text) { _, newText in
                 if let parsed = InputPreset.parseHex(newText) { value = parsed }
+            }
+            .onChange(of: value) { _, newValue in
+                if InputPreset.parseHex(text) != newValue { text = InputPreset.hex(newValue) }
             }
     }
 }

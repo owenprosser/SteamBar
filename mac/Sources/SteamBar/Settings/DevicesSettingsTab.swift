@@ -1,3 +1,4 @@
+import DeskHardware
 import SteamBarCore
 import SwiftUI
 
@@ -21,6 +22,9 @@ struct DeviceSection: View {
     @AppStorage private var productID: Int
     @AppStorage private var macChannel: Int
     @AppStorage private var pcChannel: Int
+    @State private var detected: [LogitechDevice] = []
+    @State private var detecting = false
+    @State private var showingDetected = false
 
     init(title: String, keys: DefaultsKey.Device, fallback: DeviceConfig) {
         self.title = title
@@ -35,10 +39,37 @@ struct DeviceSection: View {
             Toggle("Switch with desk", isOn: $enabled)
             Group {
                 HexField(title: "Product ID", value: $productID)
+                HStack {
+                    Button("Detect…", action: detect)
+                        .disabled(detecting)
+                    if detecting { ProgressView().controlSize(.small) }
+                }
                 channelPicker("Mac channel", selection: $macChannel)
                 channelPicker("PC channel", selection: $pcChannel)
             }
             .disabled(!enabled)
+        }
+        .confirmationDialog(
+            detected.isEmpty ? "No Logitech devices found" : "Choose your \(title.lowercased())",
+            isPresented: $showingDetected, titleVisibility: .visible
+        ) {
+            ForEach(detected, id: \.self) { device in
+                Button("\(device.name) (\(InputPreset.hex(device.productID)))") { productID = device.productID }
+            }
+        } message: {
+            Text(detected.isEmpty
+                ? "Connect the device to this Mac over Bluetooth, then try again."
+                : "Logitech devices connected to this Mac over Bluetooth.")
+        }
+    }
+
+    /// Lists connected devices off the main thread (IOKit enumeration can stall), then offers them.
+    private func detect() {
+        detecting = true
+        Task {
+            detected = await Task.detached { HIDHostSwitcher.connectedDevices() }.value
+            detecting = false
+            showingDetected = true
         }
     }
 
