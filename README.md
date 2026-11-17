@@ -21,7 +21,7 @@ swift test          # unit tests
 open build/SteamBar.app
 ```
 
-The app is ad-hoc signed. After a rebuild, macOS may ask again for Keychain access; choose Always Allow.
+The app is ad-hoc signed by default, so macOS asks again for Keychain access after every rebuild. To avoid that, create a self-signed code-signing certificate once (Keychain Access › Certificate Assistant › Create a Certificate…, Certificate Type: Code Signing) and build with `SIGN_IDENTITY="<certificate name>" ./build.sh`; then choose Always Allow once.
 
 ## Setup
 

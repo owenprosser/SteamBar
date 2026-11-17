@@ -30,6 +30,8 @@ SDKVER="$(xcrun --sdk macosx --show-sdk-version)"
 xcrun vtool -set-build-version macos 14.0 "$SDKVER" -replace \
   -output "$APP/Contents/MacOS/SteamBar" "$APP/Contents/MacOS/SteamBar"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
-# Ad-hoc sign with NO entitlements file => App Sandbox stays off.
-codesign --force --sign - "$APP"
+# Sign with NO entitlements file => App Sandbox stays off. Ad-hoc by default; set SIGN_IDENTITY to a
+# code-signing certificate's name to keep the same signature across rebuilds, so Keychain
+# "Always Allow" sticks instead of prompting after every build.
+codesign --force --sign "${SIGN_IDENTITY:--}" "$APP"
 echo "Built $APP"
