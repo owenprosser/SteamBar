@@ -103,4 +103,62 @@ public class VdfTests
         Assert.Equal(1763380000L, apps["1145350"]!.GetLong("LastPlayed"));
         Assert.Equal("{\"content_descriptors\":[]}", root.Path("UserLocalConfigStore", "friends", "communitypreferences")!.Value);
     }
+
+    [Fact]
+    public void ParsesTextThatStartsWithByteOrderMark()
+    {
+        var root = Vdf.Parse("\uFEFF\"a\" { \"b\" \"1\" }");
+
+        Assert.Equal("1", root.Path("a", "b")!.Value);
+    }
+
+    [Fact]
+    public void ParseFileAcceptsUtf8WithByteOrderMark()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Combine("bom.vdf");
+        File.WriteAllBytes(path, [0xEF, 0xBB, 0xBF, .. System.Text.Encoding.UTF8.GetBytes("\"a\" { \"b\" \"1\" }")]);
+
+        Assert.Equal("1", Vdf.ParseFile(path).Path("a", "b")!.Value);
+    }
+
+    [Fact]
+    public void ParseFileReadsFileOpenForWriting()
+    {
+        using var temp = new TempDirectory();
+        var path = temp.Write("config.vdf", "\"a\" { \"b\" \"1\" }");
+        using var writer = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+
+        Assert.Equal("1", Vdf.ParseFile(path).Path("a", "b")!.Value);
+    }
+
+    [Fact]
+    public void ParseFileThrowsIOExceptionForMissingFile()
+    {
+        using var temp = new TempDirectory();
+
+        Assert.Throws<FileNotFoundException>(() => Vdf.ParseFile(temp.Combine("missing.vdf")));
+    }
+
+    [Fact]
+    public void AcceptsNestingUpToTheDepthLimit()
+    {
+        var text = NestedDocument(Vdf.MaxNestingDepth);
+
+        var root = Vdf.Parse(text);
+
+        Assert.True(root.Path(Enumerable.Repeat("k", Vdf.MaxNestingDepth).ToArray())!.IsObject);
+    }
+
+    [Fact]
+    public void RejectsNestingBeyondTheDepthLimit()
+    {
+        var text = NestedDocument(Vdf.MaxNestingDepth + 1);
+
+        var ex = Assert.Throws<FormatException>(() => Vdf.Parse(text));
+        Assert.StartsWith("VDF nesting too deep", ex.Message);
+    }
+
+    private static string NestedDocument(int levels) =>
+        string.Concat(Enumerable.Repeat("\"k\" {", levels)) + new string('}', levels);
 }

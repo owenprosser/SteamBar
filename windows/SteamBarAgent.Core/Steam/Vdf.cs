@@ -61,19 +61,35 @@ public sealed class VdfNode
 /// <summary>Parser for Valve's text KeyValues format (libraryfolders.vdf, appmanifest_*.acf, localconfig.vdf, loginusers.vdf).</summary>
 public static class Vdf
 {
+    /// <summary>Maximum number of nested <c>{ }</c> blocks accepted; deeper input is rejected instead of overflowing the stack.</summary>
+    public const int MaxNestingDepth = 64;
+
     /// <summary>Parses a document; the returned root is an object node holding the top-level key(s).</summary>
-    /// <exception cref="FormatException">Unbalanced braces, an unterminated string or a key without a value.</exception>
+    /// <exception cref="FormatException">Unbalanced braces, an unterminated string, a key without a value or nesting deeper than <see cref="MaxNestingDepth"/>.</exception>
     public static VdfNode Parse(string text)
     {
         var position = 0;
-        var root = ParseObject(text, ref position, topLevel: true);
+        var root = ParseObject(text, ref position, topLevel: true, depth: 0);
         return root;
     }
 
-    public static VdfNode ParseFile(string path) => Parse(File.ReadAllText(path));
-
-    private static VdfNode ParseObject(string text, ref int position, bool topLevel)
+    /// <summary>
+    /// Reads and parses a file. Opens it with read/write/delete sharing so Steam can keep writing it.
+    /// Throws IOException if the file is missing or unreadable.
+    /// </summary>
+    public static VdfNode ParseFile(string path)
     {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        return Parse(reader.ReadToEnd());
+    }
+
+    private static VdfNode ParseObject(string text, ref int position, bool topLevel, int depth)
+    {
+        if (depth > MaxNestingDepth)
+        {
+            throw new FormatException($"VDF nesting too deep at offset {position}.");
+        }
         var children = new List<KeyValuePair<string, VdfNode>>();
         while (true)
         {
@@ -103,7 +119,7 @@ public static class Vdf
                 ?? throw new FormatException($"Key \"{key}\" has no value.");
             VdfNode value = next.Kind switch
             {
-                TokenKind.OpenBrace => ParseObject(text, ref position, topLevel: false),
+                TokenKind.OpenBrace => ParseObject(text, ref position, topLevel: false, depth: depth + 1),
                 TokenKind.String => VdfNode.Leaf(next.Text),
                 _ => throw new FormatException($"Key \"{key}\" is followed by '}}'."),
             };
@@ -143,7 +159,7 @@ public static class Vdf
     {
         while (position < text.Length)
         {
-            if (char.IsWhiteSpace(text[position]) || text[position] == '﻿')
+            if (char.IsWhiteSpace(text[position]) || text[position] == '\uFEFF')
             {
                 position++;
             }
