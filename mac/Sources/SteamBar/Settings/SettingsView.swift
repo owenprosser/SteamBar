@@ -5,7 +5,18 @@ struct SettingsView: View {
     let model: AppModel
 
     var body: some View {
-        Text("Settings")
-            .frame(width: 480, height: 420)
+        TabView {
+            PCSettingsTab(model: model)
+                .tabItem { Label("PC", systemImage: "desktopcomputer") }
+            SteamSettingsTab(model: model)
+                .tabItem { Label("Steam", systemImage: "gamecontroller") }
+            DisplaySettingsTab()
+                .tabItem { Label("Display", systemImage: "display") }
+            DevicesSettingsTab()
+                .tabItem { Label("Devices", systemImage: "keyboard") }
+            GeneralSettingsTab()
+                .tabItem { Label("General", systemImage: "gearshape") }
+        }
+        .frame(width: 480, height: 420)
     }
 }
