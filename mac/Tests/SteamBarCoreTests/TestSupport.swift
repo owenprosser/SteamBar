@@ -43,7 +43,7 @@ final class FakeHTTPClient: HTTPClient, @unchecked Sendable {
 }
 
 /// UserDefaults kept entirely in memory, so tests never write plists to ~/Library/Preferences.
-final class InMemoryDefaults: UserDefaults, @unchecked Sendable {
+final class InMemoryDefaults: UserDefaults {
     private let store = Locked<[String: Any]>([:])
 
     init() { super.init(suiteName: nil)! }
