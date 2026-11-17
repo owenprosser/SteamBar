@@ -37,7 +37,7 @@ Only standard SwiftUI/AppKit controls; no custom visual design.
   - **PC** — host (IP address or name, e.g. `gaming-pc.local`), port (default 47830), agent token (read-only, with Generate and Copy buttons; 32 random bytes, base64url), Connect button. A successful Connect shows the PC's hostname and stores the MAC address the agent reports for Wake-on-LAN; the MAC is shown read-only with an Edit override.
   - **Steam** — Web API key (`SecureField`), SteamID64, "Get API Key…" button (opens steamcommunity.com/dev/apikey), "Find My SteamID…" button (opens store.steampowered.com/account/), Test button.
   - **Display** — Mac input and PC input `Picker`s with presets DisplayPort 1 (0x0F), DisplayPort 2 (0x10), HDMI 1 (0x11), HDMI 2 (0x12), USB-C (0x1B), and Custom… (hex `TextField`).
-  - **Devices** — keyboard and mouse sections: Enabled toggle, product ID (hex `TextField`), Mac channel and PC channel `Picker`s (1–3).
+  - **Devices** — keyboard and mouse sections: Enabled toggle, product ID (hex `TextField`), Mac channel and PC channel `Picker`s (1–3). A Detect button lists the Logitech HID++ devices currently connected to this Mac and fills in the product ID.
   - **General** — Launch at login (`SMAppService`).
 - Failures also posted via `UserNotifications`.
 
@@ -57,13 +57,13 @@ Only standard SwiftUI/AppKit controls; no custom visual design.
   - `LogitechSwitcher` — sends HID++ 2.0 Change Host (feature 0x1814) via `IOHIDManager` to configured devices.
 - Hardware and network sit behind protocols (`DisplaySwitching`, `HostSwitching`, `AgentAPI`) so logic is testable with fakes.
 
-### Windows agent (`windows/`, .NET 9)
+### Windows agent (`windows/`, .NET 10 LTS)
 
-- **SteamBarAgent** — tray app started at user login; hosts the HTTP API (Kestrel minimal API); tray menu with "Switch Desk to Mac" and "Quit".
+- **SteamBarAgent** — tray app started at user login; hosts the HTTP API (Kestrel minimal API); tray menu with "Switch Desk to Mac", "Start at Login" (HKCU Run key), "Open Config", "Reload Config" and "Quit".
 - **SteamBarAgent.Core**:
   - Game list from local Steam data: `LastPlayed` in `userdata/<id>/config/localconfig.vdf` and installed games from `steamapps/appmanifest_*.acf` across all library folders (`libraryfolders.vdf`). Icons from the Steam library cache.
   - Launch via `steam://rungameid/<appId>`.
-  - Game watcher on `HKCU\Software\Valve\Steam\RunningAppID`, with a process-based fallback.
+  - Game watcher polling `HKCU\Software\Valve\Steam\RunningAppID` once a second (Steam's own running-game flag; no process-based fallback).
   - Switch-back: DDC via dxva2 `SetVCPFeature` (VCP 0x60) and HID++ Change Host to the Mac channels.
 
 ## Agent HTTP API
@@ -123,7 +123,7 @@ Secrets (agent token, Steam API key) are stored in the Keychain; everything else
 
 Wake-on-LAN needs the MAC address, so the PC must be on for the first Connect.
 
-Agent: JSON config file in `%APPDATA%\SteamBarAgent\` with token, port, monitor input codes, and per-device channels.
+Agent: JSON config file `%APPDATA%\SteamBarAgent\config.json` with token (pasted from the Mac), port, monitor input codes (Mac and PC), and per-device product ID and channels. Created with defaults on first run; requests are rejected until a token is set.
 
 No secrets or machine-specific values are committed to the repository.
 
