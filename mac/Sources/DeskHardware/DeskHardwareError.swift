@@ -4,6 +4,8 @@ import IOKit
 public enum DeskHardwareError: Error, Equatable, LocalizedError {
     case noExternalDisplay
     case i2cWriteFailed(IOReturn)
+    case i2cReadFailed(IOReturn)
+    case invalidDDCReply
     case hidOpenFailed(IOReturn)
     case hidWriteFailed(IOReturn)
     case deviceNotFound(productID: Int)
@@ -16,6 +18,8 @@ public enum DeskHardwareError: Error, Equatable, LocalizedError {
         switch self {
         case .noExternalDisplay: "No external display found."
         case .i2cWriteFailed(let code): "The display rejected the DDC command (IOReturn \(Self.hex(code)))."
+        case .i2cReadFailed(let code): "Couldn't read the display's DDC reply (IOReturn \(Self.hex(code)))."
+        case .invalidDDCReply: "The display's DDC reply was missing or malformed."
         case .hidOpenFailed(let code):
             "Couldn't open the Logitech device (IOReturn \(Self.hex(code))). "
                 + "Allow SteamBar in System Settings › Privacy & Security › Input Monitoring."

@@ -10,15 +10,22 @@ public enum InputPreset: Int, CaseIterable, Identifiable, Sendable {
 
     public var id: Int { rawValue }
 
-    public var title: String {
-        let name = switch self {
+    public var name: String {
+        switch self {
         case .displayPort1: "DisplayPort 1"
         case .displayPort2: "DisplayPort 2"
         case .hdmi1: "HDMI 1"
         case .hdmi2: "HDMI 2"
         case .usbC: "USB-C"
         }
-        return "\(name) (\(Self.hex(rawValue)))"
+    }
+
+    public var title: String { Self.title(for: rawValue) }
+
+    /// "HDMI 1 (0x11)" for a preset code, "Input 0x05" for any other.
+    public static func title(for value: Int) -> String {
+        guard let preset = InputPreset(rawValue: value) else { return "Input \(hex(value))" }
+        return "\(preset.name) (\(hex(value)))"
     }
 
     /// "0x0F" style, at least two digits.

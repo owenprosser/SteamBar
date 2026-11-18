@@ -28,9 +28,9 @@ The app is ad-hoc signed by default, so macOS asks again for Keychain access aft
 Open the menu bar icon › Settings…
 
 - **Steam:** Get API Key… opens Steam's key page (any domain name works, e.g. `localhost`; needs a non-limited Steam account). Find My SteamID… opens your account page, which shows your SteamID64. Paste both, then Test.
-- **PC:** enter the PC's IP address or name, Generate a token and paste it into the agent's config on the PC, then Connect while the PC is on (this also stores its MAC address for Wake-on-LAN).
-- **Display:** the monitor input codes for the Mac and the PC.
-- **Devices:** your keyboard and mouse product IDs and their Easy-Switch channel on each machine. Detect… lists the Logitech devices connected to this Mac over Bluetooth and fills in the product ID.
+- **PC:** enter the PC's IP address or name and Generate a token. Copy Config (or Save Config…) gives the agent's complete `config.json`, with the token and your Display and Devices settings; paste it into the agent's config on the PC. Then Connect while the PC is on (this also stores its MAC address for Wake-on-LAN).
+- **Display:** the monitor input for the Mac and for the PC. SteamBar reads the monitor's model and supported inputs over DDC/CI and marks the one showing now, which is the Mac's.
+- **Devices:** your keyboard and mouse and their Easy-Switch channel on each machine. Each Device menu lists the Logitech keyboards (or mice) connected to this Mac over Bluetooth and defaults to the connected one; Other… takes a product ID by hand. Status shows whether the chosen device is connected.
 
 Switching keyboard and mouse needs **Input Monitoring** permission (System Settings › Privacy & Security › Input Monitoring). macOS asks the first time SteamBar switches a device; if you declined, turn SteamBar on in that list.
 
@@ -42,6 +42,8 @@ A command-line tool for trying the hardware switching on its own, without the ap
 cd mac
 swift build -c release --product steambar-cli
 .build/release/steambar-cli ddc-input <value>                 # set monitor input source (VCP 0x60), e.g. 0x0f
+.build/release/steambar-cli ddc-get                           # show the monitor's current input source
+.build/release/steambar-cli ddc-caps                          # show the monitor's capabilities and input sources
 .build/release/steambar-cli hid-list                          # list connected Logitech HID++ devices
 .build/release/steambar-cli hid-switch <productID> <channel>  # move a device to Easy-Switch channel 1-3
 ```
@@ -58,9 +60,9 @@ To run it on another Mac, copy `mac/.build/release/steambar-cli` across; if macO
 4. With a host and token but no agent running: status reads "PC: Offline"; Connect reports "Couldn't connect: …".
 5. Steam tab: Get API Key… and Find My SteamID… open the right pages in the browser.
 6. Generate twice: the second time asks for confirmation. Copy puts the token on the clipboard.
-7. Display: choosing Custom… shows a hex field; the value survives reopening Settings.
-8. Devices: turning off "Switch with desk" disables that device's fields, including Detect….
-9. Devices: Detect… with no Logitech device connected says "No Logitech devices found"; with one connected, choosing it fills in the product ID.
+7. Display: the monitor's model and its inputs are listed, with the Mac's marked "Showing now". Choosing Custom… shows a hex field; the value survives reopening Settings.
+8. Devices: turning off "Switch with desk" disables that device's fields.
+9. Devices: with the keyboard connected, the Keyboard menu selects it and Status shows its name, product ID and "Connected"; turn it off and within a few seconds Status shows "Not connected".
 10. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
 11. A fully successful desk switch makes the menu's status line show "Desk switched to PC".
 12. Launch at login toggles and survives reopening Settings.
@@ -75,7 +77,7 @@ Run on the Mac connected to the shared monitor (the desk Mac mini), with the key
 2. `steambar-cli hid-list` — the keyboard and mouse are listed with their product IDs.
 3. `steambar-cli hid-switch <keyboard productID> <PC channel>` — the keyboard moves to the PC. Press its Mac Easy-Switch key to come back.
 4. Same for the mouse.
-5. In the app's Settings, enter the values from steps 1–4 (Detect… for the product IDs), then "Switch Desk to PC" — monitor, keyboard and mouse all move to the PC; macOS asks for Input Monitoring the first time.
+5. In the app's Settings, enter the values from steps 1–4 (the Device menus pick up the product IDs), then "Switch Desk to PC" — monitor, keyboard and mouse all move to the PC; macOS asks for Input Monitoring the first time.
 6. Launch a game from the menu with the PC agent running — the desk switches once the game is running.
 
 Record for the PC agent's config: monitor model, Mac mini port and cable, Mac and PC input values, and each device's product ID and Mac/PC channels.

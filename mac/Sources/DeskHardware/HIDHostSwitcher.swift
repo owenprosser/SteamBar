@@ -66,7 +66,12 @@ public struct HIDHostSwitcher: HostSwitching {
                 return nil
             }
             let name = IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String ?? "Unknown"
-            return LogitechDevice(productID: productID, name: name)
+            let pairs = (IOHIDDeviceGetProperty(device, kIOHIDDeviceUsagePairsKey as CFString) as? [[String: Int]] ?? [])
+                .compactMap { pair -> (page: Int, usage: Int)? in
+                    guard let page = pair[kIOHIDDeviceUsagePageKey], let usage = pair[kIOHIDDeviceUsageKey] else { return nil }
+                    return (page, usage)
+                }
+            return LogitechDevice(productID: productID, name: name, kind: LogitechDevice.kind(usagePairs: pairs))
         }
         return Set(found).sorted { $0.productID < $1.productID }
     }

@@ -42,10 +42,26 @@ struct MenuContent: View {
         Button("Settings…") {
             NSApp.activate()
             openSettings()
+            Task { await bringSettingsToFront() }
         }
         .keyboardShortcut(",")
         Button("Quit SteamBar") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// A menu bar app isn't always activated when it opens a window, so Settings can appear behind
+    /// other apps' windows. Waits briefly for the window to exist, then orders it to the front.
+    private func bringSettingsToFront() async {
+        for _ in 0..<10 {
+            if let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window" }),
+               window.isVisible {
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                window.orderFrontRegardless()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Icon bytes scaled to menu size.

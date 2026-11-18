@@ -45,6 +45,21 @@ struct PCSettingsTab: View {
             }
 
             Section {
+                HStack {
+                    Button("Copy Config") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(agentConfig, forType: .string)
+                    }
+                    Button("Save Config…", action: saveAgentConfig)
+                }
+                .disabled(token.isEmpty)
+            } header: {
+                Text("Agent config")
+            } footer: {
+                Text("The complete config.json for the PC agent, with this token and your Display and Devices settings. On the PC: tray › Open Config, replace its contents with this, save, then tray › Reload Config.")
+            }
+
+            Section {
                 if editingMAC {
                     TextField("MAC address", text: $macAddress, prompt: Text("AA:BB:CC:DD:EE:FF"))
                 } else {
@@ -78,6 +93,24 @@ struct PCSettingsTab: View {
             Button("Replace Token", role: .destructive) { generateToken() }
         } message: {
             Text("The PC agent will reject SteamBar until you paste the new token into its config.")
+        }
+    }
+
+    private var agentConfig: String {
+        AgentConfigFile.json(settings: .load(from: .standard), token: token)
+    }
+
+    private func saveAgentConfig() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "config.json"
+        panel.allowedContentTypes = [.json]
+        NSApp.activate()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try Data(agentConfig.utf8).write(to: url, options: .atomic)
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
         }
     }
 

@@ -50,6 +50,11 @@ struct InputPresetTests {
         #expect(InputPreset.hdmi1.title == "HDMI 1 (0x11)")
     }
 
+    @Test func titlesAnyCode() {
+        #expect(InputPreset.title(for: 0x12) == "HDMI 2 (0x12)")
+        #expect(InputPreset.title(for: 0x05) == "Input 0x05")
+    }
+
     @Test func formatsHex() {
         #expect(InputPreset.hex(0x0F) == "0x0F")
         #expect(InputPreset.hex(0x1234) == "0x1234")

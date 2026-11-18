@@ -5,11 +5,11 @@ import SwiftUI
 struct DevicesSettingsTab: View {
     var body: some View {
         Form {
-            DeviceSection(title: "Keyboard", keys: DefaultsKey.keyboard, fallback: .keyboardDefault)
-            DeviceSection(title: "Mouse", keys: DefaultsKey.mouse, fallback: .mouseDefault)
+            DeviceSection(title: "Keyboard", kind: .keyboard, keys: DefaultsKey.keyboard, fallback: .keyboardDefault)
+            DeviceSection(title: "Mouse", kind: .mouse, keys: DefaultsKey.mouse, fallback: .mouseDefault)
             Section {
             } footer: {
-                Text("Bluetooth product IDs: MX Keys 0xB35B, MX Keys S 0xB378, MX Master 3 0xB023, MX Master 3S 0xB034. Channels are the Easy-Switch numbers printed on the device.")
+                Text("Lists Logitech devices connected to this Mac over Bluetooth. Choose Other… to enter a product ID by hand. Channels are the Easy-Switch numbers printed on the device.")
             }
         }
         .formStyle(.grouped)
@@ -18,16 +18,23 @@ struct DevicesSettingsTab: View {
 
 struct DeviceSection: View {
     let title: String
+    let kind: LogitechDevice.Kind
     @AppStorage private var enabled: Bool
     @AppStorage private var productID: Int
     @AppStorage private var macChannel: Int
     @AppStorage private var pcChannel: Int
-    @State private var detected: [LogitechDevice] = []
-    @State private var detecting = false
-    @State private var showingDetected = false
+    /// Connected devices of this section's kind, plus any whose kind is unknown; nil until the first check finishes.
+    @State private var devices: [LogitechDevice]?
+    @State private var enteringOther = false
+    /// Set once the user picks a device, so the connected default never overrides their choice.
+    @State private var userChose = false
 
-    init(title: String, keys: DefaultsKey.Device, fallback: DeviceConfig) {
+    private static let statusInterval: Duration = .seconds(3)
+    private static let otherTag = -1
+
+    init(title: String, kind: LogitechDevice.Kind, keys: DefaultsKey.Device, fallback: DeviceConfig) {
         self.title = title
+        self.kind = kind
         _enabled = AppStorage(wrappedValue: fallback.enabled, keys.enabled)
         _productID = AppStorage(wrappedValue: fallback.productID, keys.productID)
         _macChannel = AppStorage(wrappedValue: fallback.macChannel, keys.macChannel)
@@ -38,38 +45,77 @@ struct DeviceSection: View {
         Section(title) {
             Toggle("Switch with desk", isOn: $enabled)
             Group {
-                HexField(title: "Product ID", value: $productID)
-                HStack {
-                    Button("Detect…", action: detect)
-                        .disabled(detecting)
-                    if detecting { ProgressView().controlSize(.small) }
+                Picker("Device", selection: selection) {
+                    ForEach(devices ?? [], id: \.self) { device in
+                        Text("\(device.name) (\(InputPreset.hex(device.productID)))").tag(device.productID)
+                    }
+                    if !isConnected {
+                        Text("\(savedName) (\(InputPreset.hex(productID))) · Not connected").tag(productID)
+                    }
+                    Divider()
+                    Text("Other…").tag(Self.otherTag)
                 }
+                if enteringOther {
+                    HexField(title: "Product ID", value: $productID)
+                }
+                LabeledContent("Status") { status }
                 channelPicker("Mac channel", selection: $macChannel)
                 channelPicker("PC channel", selection: $pcChannel)
             }
             .disabled(!enabled)
         }
-        .confirmationDialog(
-            detected.isEmpty ? "No Logitech devices found" : "Choose your \(title.lowercased())",
-            isPresented: $showingDetected, titleVisibility: .visible
-        ) {
-            ForEach(detected, id: \.self) { device in
-                Button("\(device.name) (\(InputPreset.hex(device.productID)))") { productID = device.productID }
-            }
-        } message: {
-            Text(detected.isEmpty
-                ? "Connect the device to this Mac over Bluetooth, then try again."
-                : "Logitech devices connected to this Mac over Bluetooth.")
+        .task { await watchDevices() }
+    }
+
+    private var selection: Binding<Int> {
+        Binding {
+            enteringOther ? Self.otherTag : productID
+        } set: { tag in
+            userChose = true
+            enteringOther = tag == Self.otherTag
+            if tag != Self.otherTag { productID = tag }
         }
     }
 
-    /// Lists connected devices off the main thread (IOKit enumeration can stall), then offers them.
-    private func detect() {
-        detecting = true
-        Task {
-            detected = await Task.detached { HIDHostSwitcher.connectedDevices() }.value
-            detecting = false
-            showingDetected = true
+    private var connectedDevice: LogitechDevice? {
+        devices?.first { $0.productID == productID }
+    }
+
+    private var isConnected: Bool { connectedDevice != nil }
+
+    private var savedName: String { AgentConfigFile.knownNames[productID] ?? "Unknown device" }
+
+    @ViewBuilder private var status: some View {
+        if devices == nil {
+            ProgressView().controlSize(.small)
+        } else if let device = connectedDevice {
+            Label {
+                Text("\(device.name) (\(InputPreset.hex(device.productID))) · Connected")
+            } icon: {
+                Image(systemName: "circle.fill").foregroundStyle(.green)
+            }
+        } else {
+            Label {
+                Text("\(InputPreset.hex(productID)) · Not connected")
+            } icon: {
+                Image(systemName: "circle.fill").foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    /// Rechecks connected devices every few seconds while the tab is open (off the main thread, as
+    /// IOKit enumeration can stall). If the saved device isn't connected and the user hasn't picked
+    /// one yet, defaults to the first connected device of this kind.
+    private func watchDevices() async {
+        while !Task.isCancelled {
+            let found = await Task.detached { HIDHostSwitcher.connectedDevices() }.value
+            guard !Task.isCancelled else { return }
+            devices = found.filter { $0.kind == kind || $0.kind == .other }
+            if !userChose, !enteringOther, !isConnected,
+               let first = found.first(where: { $0.kind == kind }) {
+                productID = first.productID
+            }
+            try? await Task.sleep(for: Self.statusInterval)
         }
     }
 
