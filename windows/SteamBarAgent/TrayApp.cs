@@ -41,7 +41,7 @@ internal sealed class TrayApp : ApplicationContext
 
         _icon = new NotifyIcon
         {
-            Icon = SystemIcons.Application,
+            Icon = LoadAppIcon(),
             Text = "SteamBar Agent",
             ContextMenuStrip = menu,
             Visible = true,
@@ -139,6 +139,13 @@ internal sealed class TrayApp : ApplicationContext
                 ShowBalloon("Open Config", $"Couldn't open {_host.ConfigPath}: {ex.Message}", ToolTipIcon.Error);
             }
         }
+    }
+
+    // The tray wants the small-icon size for this DPI; the .ico carries frames from 16 to 256 px.
+    private static Icon LoadAppIcon()
+    {
+        using var stream = typeof(TrayApp).Assembly.GetManifestResourceStream("AppIcon.ico");
+        return stream is null ? SystemIcons.Application : new Icon(stream, SystemInformation.SmallIconSize);
     }
 
     private void ShowBalloon(string title, string text, ToolTipIcon icon) =>
