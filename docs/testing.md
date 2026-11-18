@@ -1,0 +1,38 @@
+# Testing SteamBar
+
+Unit tests cover the logic on both sides:
+
+```sh
+cd mac && swift test
+cd windows && dotnet test SteamBarAgent.sln
+```
+
+The checklists below cover what unit tests can't: the menu, Settings, and the real monitor and Logitech devices. The PC side has its own checklist in [windows/README.md](../windows/README.md#manual-checklist-on-the-pc).
+
+## Mac app
+
+1. With Steam configured, the menu lists up to 10 recently played games with icons, newest first.
+2. Quit, disconnect from the network, relaunch: the same games and icons still show.
+3. With no PC set up, the status line reads "PC: Not set up"; choosing a game shows "Launch failed: …" and a notification.
+4. With a host and token but no agent running: status reads "PC: Offline"; Connect reports "Couldn't connect: …".
+5. Steam tab: Get API Key… and Find My SteamID… open the right pages in the browser.
+6. Generate twice: the second time asks for confirmation. Copy puts the token on the clipboard.
+7. Display: the monitor's model and its inputs are listed, with the Mac's marked "Showing now". Choosing Custom… shows a hex field; the value survives reopening Settings.
+8. Devices: turning off "Switch with desk" disables that device's fields.
+9. Devices: with the keyboard connected, the Keyboard menu selects it and Status shows its name, product ID and "Connected"; turn it off and within a few seconds Status shows "Not connected".
+10. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
+11. A fully successful desk switch makes the menu's status line show "Desk switched to PC".
+12. Launch at login toggles and survives reopening Settings.
+
+The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not used by the app) log to Console.app under subsystem `com.owenprosser.SteamBar`, category `DeskHardware`.
+
+## Hardware
+
+Run on the Mac connected to the shared monitor, with the keyboard and mouse connected to it over Bluetooth.
+
+1. `steambar-cli ddc-input <PC input value>`: the monitor switches to the PC. Switch it back with the monitor's buttons or the PC agent.
+2. `steambar-cli hid-list`: the keyboard and mouse are listed with their product IDs.
+3. `steambar-cli hid-switch <keyboard productID> <PC channel>`: the keyboard moves to the PC. Press its Mac Easy-Switch key to come back.
+4. Same for the mouse.
+5. In the app's Settings, enter the values from steps 1–4 (the Device menus pick up the product IDs), then "Switch Desk to PC": monitor, keyboard and mouse all move to the PC. macOS asks for Input Monitoring the first time.
+6. Launch a game from the menu with the PC agent running: the desk switches once the game is running.
