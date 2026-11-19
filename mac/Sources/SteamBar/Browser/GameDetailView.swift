@@ -107,10 +107,8 @@ struct GameDetailView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy)
-                Button {
+                Button("Store Page") {
                     withAnimation(pageAnimation) { showsStore = true }
-                } label: {
-                    Label("Store Page", systemImage: "bag")
                 }
                 .buttonStyle(.bordered)
             }
