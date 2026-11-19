@@ -156,4 +156,30 @@ struct DeskControllerTests {
         #expect(DeskSwitchFailure.display("boom").message == "Display: boom")
         #expect(DeskSwitchFailure.device(productID: 0xB35B, "boom").message == "Device 0xB35B: boom")
     }
+
+    @Test func installWakesThenInstallsWithoutTouchingTheDesk() async throws {
+        let harness = Harness(statuses: [nil, onlineStatus()])
+        let phases = harness.phases
+
+        try await harness.controller().install(appID: 42) { phase in phases.withValue { $0.append(phase) } }
+
+        #expect(harness.waker.woken.current == [mac])
+        #expect(harness.agent.installed.current == [42])
+        #expect(harness.phases.current == [.waking, .installing])
+        #expect(harness.display.inputs.current.isEmpty)
+        #expect(harness.hosts.switches.current.isEmpty)
+    }
+
+    @Test func installOnAwakePCDoesNotWake() async throws {
+        let harness = Harness(statuses: [onlineStatus()])
+
+        try await harness.controller().install(appID: 42) { _ in }
+
+        #expect(harness.waker.woken.current.isEmpty)
+        #expect(harness.agent.installed.current == [42])
+    }
+
+    @Test func installingStatusText() {
+        #expect(LaunchPhase.installing.statusText(gameName: "Hades II") == "Starting install of Hades II…")
+    }
 }

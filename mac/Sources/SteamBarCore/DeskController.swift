@@ -2,7 +2,7 @@ import DeskHardware
 import Foundation
 
 public enum LaunchPhase: Equatable, Sendable {
-    case waking, launching, waitingForGame, switchingDesk
+    case waking, launching, waitingForGame, switchingDesk, installing
 
     public func statusText(gameName: String) -> String {
         switch self {
@@ -10,6 +10,7 @@ public enum LaunchPhase: Equatable, Sendable {
         case .launching: "Launching \(gameName)…"
         case .waitingForGame: "Waiting for \(gameName) to start…"
         case .switchingDesk: "Switching desk to PC…"
+        case .installing: "Starting install of \(gameName)…"
         }
     }
 }
@@ -56,23 +57,33 @@ public struct DeskController: Sendable {
         self.sleep = sleep
     }
 
-    /// Returns the desk-switch steps that failed (empty on full success). Throws, without touching
-    /// the desk, if the PC can't be reached or the game doesn't start.
-    public func launch(
-        appID: Int, target: DeskTarget, onPhase: @escaping @Sendable (LaunchPhase) async -> Void
-    ) async throws -> [DeskSwitchFailure] {
+    /// Wakes the PC if needed and asks Steam there to install the game. Never touches the desk.
+    public func install(appID: Int, onPhase: @escaping @Sendable (LaunchPhase) async -> Void) async throws {
+        try await wakeIfNeeded(onPhase: onPhase)
+        await onPhase(.installing)
+        try await agent.install(appID: appID)
+    }
+
+    private func wakeIfNeeded(onPhase: @Sendable (LaunchPhase) async -> Void) async throws {
         var reachable = true
         do {
             _ = try await agent.status()
         } catch is URLError {
             reachable = false
         }
-        if !reachable {
-            guard let macAddress else { throw SteamBarError.notConfigured("PC MAC address") }
-            await onPhase(.waking)
-            try waker.wake(macAddress)
-            try await poll(timeout: wakeTimeout, failure: .wakeTimedOut) { (try? await agent.status()) != nil }
-        }
+        guard !reachable else { return }
+        guard let macAddress else { throw SteamBarError.notConfigured("PC MAC address") }
+        await onPhase(.waking)
+        try waker.wake(macAddress)
+        try await poll(timeout: wakeTimeout, failure: .wakeTimedOut) { (try? await agent.status()) != nil }
+    }
+
+    /// Returns the desk-switch steps that failed (empty on full success). Throws, without touching
+    /// the desk, if the PC can't be reached or the game doesn't start.
+    public func launch(
+        appID: Int, target: DeskTarget, onPhase: @escaping @Sendable (LaunchPhase) async -> Void
+    ) async throws -> [DeskSwitchFailure] {
+        try await wakeIfNeeded(onPhase: onPhase)
 
         await onPhase(.launching)
         try await agent.launch(appID: appID)

@@ -18,6 +18,7 @@ private let fullHTTP = FakeHTTPClient { request in
     case (_, "/status"): (200, Data(statusJSON.utf8))
     case (_, "/games"): (200, Data(agentGamesJSON.utf8))
     case (_, "/launch"): (202, Data())
+    case (_, "/install"): (202, Data())
     case (_, "/games/1145350/icon"): (200, Data([0x01]))
     default: (404, Data())
     }
@@ -180,6 +181,32 @@ struct AppModelTests {
 
     @Test func connectNeedsHostAndToken() async {
         #expect(await Fixture().model().connect() == "Enter the PC host and generate a token first.")
+    }
+
+    @Test func installStartsOnPCAndLeavesDeskAlone() async throws {
+        let fixture = Fixture()
+        try fixture.configureAgent()
+        let model = fixture.model()
+
+        await model.install(Game(appID: 1086940, name: "Baldur's Gate 3", lastPlayed: nil, iconURL: nil))
+
+        #expect(model.status == "Install started on PC — confirm in Steam on the PC.")
+        #expect(fixture.display.inputs.current.isEmpty)
+        #expect(fixture.notifications.current.isEmpty)
+    }
+
+    @Test func installOnOldAgentAsksForUpdate() async throws {
+        let fixture = Fixture()
+        try fixture.configureAgent()
+        let http = FakeHTTPClient { request in
+            request.url?.path == "/status" ? (200, Data(statusJSON.utf8)) : (404, Data())
+        }
+
+        let model = fixture.model(http: http)
+        await model.install(Game(appID: 1, name: "A", lastPlayed: nil, iconURL: nil))
+
+        #expect(model.status == "Update the PC agent to install games.")
+        #expect(fixture.notifications.current == [model.status])
     }
 
     @Test func launchSwitchesDeskToPC() async throws {

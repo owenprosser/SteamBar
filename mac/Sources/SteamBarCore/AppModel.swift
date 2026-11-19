@@ -132,9 +132,7 @@ public final class AppModel {
         guard let agent = agent(for: settings) else {
             return fail("Launch failed: \(SteamBarError.notConfigured("PC host or agent token").localizedDescription)")
         }
-        let controller = DeskController(
-            agent: agent, waker: environment.waker, display: environment.display, hosts: environment.hosts,
-            macAddress: MACAddress(settings.macAddress), sleep: environment.sleep)
+        let controller = deskController(agent: agent, settings: settings)
         do {
             let failures = try await controller.launch(appID: game.appID, target: settings.target(for: .pc)) {
                 @MainActor [weak self] phase in
@@ -143,6 +141,29 @@ public final class AppModel {
             report(failures, success: "Playing \(game.name) on PC")
         } catch {
             fail("Launch failed: \(error.localizedDescription)")
+        }
+    }
+
+    /// Opens Steam's install dialog on the PC; the desk stays with the Mac.
+    public func install(_ game: Game) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        let settings = settings
+        guard let agent = agent(for: settings) else {
+            return fail("Install failed: \(SteamBarError.notConfigured("PC host or agent token").localizedDescription)")
+        }
+        do {
+            try await deskController(agent: agent, settings: settings).install(appID: game.appID) {
+                @MainActor [weak self] phase in
+                self?.status = phase.statusText(gameName: game.name)
+            }
+            status = "Install started on PC — confirm in Steam on the PC."
+        } catch SteamBarError.httpStatus(404) {
+            fail("Update the PC agent to install games.")
+        } catch {
+            fail("Install failed: \(error.localizedDescription)")
         }
     }
 
@@ -200,6 +221,12 @@ public final class AppModel {
         } else {
             fail("Desk switch incomplete — " + failures.map(\.message).joined(separator: "; "))
         }
+    }
+
+    private func deskController(agent: AgentClient, settings: AppSettings) -> DeskController {
+        DeskController(
+            agent: agent, waker: environment.waker, display: environment.display, hosts: environment.hosts,
+            macAddress: MACAddress(settings.macAddress), sleep: environment.sleep)
     }
 
     private func fail(_ message: String) {
