@@ -157,17 +157,36 @@ private struct AllAchievements: View {
             if achievements.isEmpty {
                 Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
                     .textStyle(.detail)
-                Spacer()
             } else {
-                List(achievements) { achievement in
-                    AchievementRow(model: model, appID: appID, achievement: achievement)
-                        .padding(.vertical, 4)
+                // A popover sizes itself to its content's natural height, so a short list is a plain
+                // stack and the popover fits it; a longer one scrolls in a fixed height.
+                if achievements.count <= Self.unscrolledLimit {
+                    rows(achievements)
+                } else {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 12) {
+                            ForEach(achievements) { achievement in
+                                AchievementRow(model: model, appID: appID, achievement: achievement)
+                            }
+                        }
+                    }
+                    .frame(height: 440)
                 }
-                .listStyle(.plain)
             }
         }
         .padding()
-        .frame(width: 420, height: 520)
+        .frame(width: 420)
+    }
+
+    /// About as many rows as fit in the scrolling list's height.
+    private static let unscrolledLimit = 6
+
+    private func rows(_ achievements: [Achievement]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(achievements) { achievement in
+                AchievementRow(model: model, appID: appID, achievement: achievement)
+            }
+        }
     }
 }
 
