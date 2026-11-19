@@ -21,7 +21,7 @@ public struct StoreDetails: Codable, Sendable, Hashable {
 }
 
 /// The Steam store's unofficial `appdetails` endpoint (no key; roughly 200 requests per 5 minutes)
-/// and the CDN's artwork.
+/// and the game's artwork.
 public struct SteamStore: Sendable {
     private let http: any HTTPClient
 
@@ -42,16 +42,42 @@ public struct SteamStore: Sendable {
             genres: data.genres?.map(\.description) ?? [])
     }
 
-    /// Artwork for the detail header, best first: the wide library hero, then the store header.
-    public static func artworkURLs(appID: Int) -> [URL] {
-        ["library_hero.jpg", "header.jpg"].map {
-            URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/\(appID)/\($0)")!
-        }
+    /// The game's library hero banner (1920 × 620), or nil if it has none. Asks the keyless
+    /// `IStoreBrowseService/GetItems` for the current file name: newer games keep their art under a
+    /// hashed folder, and the URL carries a timestamp that changes when the art does.
+    public func heroURL(appID: Int) async throws -> URL? {
+        let input = #"{"ids":[{"appid":\#(appID)}],"context":{"language":"english","country_code":"US"},"#
+            + #""data_request":{"include_assets":true}}"#
+        var components = URLComponents(string: "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")!
+        components.queryItems = [URLQueryItem(name: "input_json", value: input)]
+        let (data, response) = try await http.send(URLRequest(url: components.url!, timeoutInterval: 15))
+        guard response.statusCode == 200 else { throw SteamBarError.httpStatus(response.statusCode) }
+        let assets = try JSONDecoder().decode(StoreItemsResponse.self, from: data).response.store_items?.first?.assets
+        guard let format = assets?.asset_url_format, let hero = assets?.library_hero else { return nil }
+        return URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/"
+            + format.replacingOccurrences(of: "${FILENAME}", with: hero))
     }
 
     public static func storePageURL(appID: Int) -> URL {
         URL(string: "https://store.steampowered.com/app/\(appID)")!
     }
+}
+
+private struct StoreItemsResponse: Decodable {
+    struct Body: Decodable {
+        let store_items: [Item]?
+    }
+
+    struct Item: Decodable {
+        let assets: Assets?
+    }
+
+    struct Assets: Decodable {
+        let asset_url_format: String?
+        let library_hero: String?
+    }
+
+    let response: Body
 }
 
 private struct AppDetailsEntry: Decodable {

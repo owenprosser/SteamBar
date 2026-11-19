@@ -27,7 +27,7 @@ Standard SwiftUI/AppKit controls only, as in the main spec.
 
 A `ScrollView` of sections; each loads and fails on its own.
 
-1. **Header** — hero artwork (`library_hero.jpg`, falling back to `header.jpg`, then to nothing), game name, and the primary button:
+1. **Header** — hero artwork (`library_hero`, else a grey frame with a game-controller symbol), game name, and the primary button:
    - Installed: **Play** (same flow as the menu: wake, launch, switch desk).
    - Not installed: **Install on PC** (see Install flow).
    - Install state unknown: **Play** (the agent reports failure if it isn't installed).
@@ -50,10 +50,10 @@ The menu bar menu is unchanged: it shows the 10 most recently played games.
 | Achievement names, descriptions, icons, hidden flag | `ISteamUserStats/GetSchemaForGame/v2` (key, appid) | 7 days |
 | Global rarity | `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2` (gameid) | 7 days |
 | Description, developer, publisher, release date, genres | `https://store.steampowered.com/api/appdetails?appids=<id>` (unofficial; ~200 requests / 5 min) | 7 days |
-| Artwork | `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/<id>/library_hero.jpg` and `header.jpg` | 7 days |
+| Artwork | Library hero (1920 × 620) at the URL from the keyless `IStoreBrowseService/GetItems` with `include_assets` (hashed folder and `?t=` timestamp); no fallback image | lookup daily; image kept while its URL is unchanged |
 | Achievement icons | URLs from the schema | 7 days |
 
-Details are fetched only when a game is selected. Data younger than its cache age is shown without a request; older data is re-fetched, and if that fails the old data is shown instead. With no network, whatever is cached is shown and missing sections show their failure line.
+Details are fetched only when a game is selected. The details cache is limited to 200 MB; past that, the games viewed least recently are removed. Data younger than its cache age is shown without a request; older data is re-fetched, and if that fails the old data is shown instead. With no network, whatever is cached is shown and missing sections show their failure line.
 
 A Steam Web API key and SteamID64 are required for playtime and achievements; without them those sections show "Add your Steam API key in Settings to see achievements." The store and artwork need no key.
 

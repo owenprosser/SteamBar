@@ -11,8 +11,8 @@ private func steamHTTP(failing: Bool = false) -> FakeHTTPClient {
         case let path where path.contains("GetSchemaForGame"): return (200, Data(schemaJSON.utf8))
         case let path where path.contains("GetGlobalAchievementPercentages"): return (200, Data(percentagesJSON.utf8))
         case "/api/appdetails": return (200, Data(appDetailsJSON.utf8))
-        case let path where path.hasSuffix("library_hero.jpg"): return (404, Data())
-        case let path where path.hasSuffix("header.jpg"): return (200, Data([0x0A]))
+        case let path where path.contains("GetItems"): return (200, Data(storeItemsJSON.utf8))
+        case let path where path.hasSuffix("library_hero.jpg"): return (200, Data([0x0A]))
         default: return (200, Data([0x0B]))
         }
     }
@@ -33,7 +33,7 @@ struct GameDetailsLoaderTests {
         #expect(summary.unlockedCount == 2)
         #expect(summary.achievements.first { $0.id == "RARE" }?.globalPercent == 1.2)
         #expect(try details.store.get()?.developers == ["Supergiant Games"])
-        #expect(details.artwork == Data([0x0A])) // hero 404, header used
+        #expect(details.artwork == Data([0x0A]))
     }
 
     @Test func freshCacheMakesNoRequests() async throws {
@@ -59,8 +59,9 @@ struct GameDetailsLoaderTests {
         let tomorrow = GameDetailsLoader(directory: directory, http: http, now: { Date().addingTimeInterval(90_000) })
         _ = await tomorrow.details(appID: 1145350, steam: steamAPI(http))
 
+        // The artwork lookup is daily too; the image itself isn't fetched again while its URL is unchanged.
         let refetched = http.requests[before...].compactMap { $0.url?.path }
-        #expect(refetched == ["/ISteamUserStats/GetPlayerAchievements/v1"])
+        #expect(refetched == ["/ISteamUserStats/GetPlayerAchievements/v1", "/IStoreBrowseService/GetItems/v1"])
     }
 
     @Test func failedRefreshFallsBackToExpiredCopy() async throws {
@@ -95,7 +96,7 @@ struct GameDetailsLoaderTests {
 
         #expect(throws: SteamBarError.notConfigured("Steam API key or SteamID")) { try details.achievements.get() }
         #expect(try details.store.get() != nil)
-        #expect(!http.requests.contains { $0.url?.host == "api.steampowered.com" })
+        #expect(!http.requests.contains { $0.url?.path.contains("ISteamUserStats") == true })
     }
 
     @Test func privateProfileFailsAchievements() async {
@@ -132,4 +133,70 @@ struct GameDetailsLoaderTests {
         #expect(await loader.achievementIcon(url, appID: 1) == Data([0x0B]))
         #expect(http.requests.count == 1)
     }
+
+    @Test func changedArtworkReplacesTheOldImage() async throws {
+        let directory = makeTemporaryDirectory()
+        let version = Locked("1792778493")
+        let http = FakeHTTPClient { request in
+            switch request.url?.path ?? "" {
+            case let path where path.contains("GetItems"):
+                return (200, Data(storeItemsJSON.replacingOccurrences(of: "1792778493", with: version.current).utf8))
+            case let path where path.hasSuffix("library_hero.jpg"):
+                return (200, Data(version.current.utf8))
+            default: return (404, Data())
+            }
+        }
+        _ = await GameDetailsLoader(directory: directory, http: http).details(appID: 3159330, steam: nil)
+
+        version.withValue { $0 = "1800000000" }
+        let tomorrow = GameDetailsLoader(directory: directory, http: http, now: { Date().addingTimeInterval(90_000) })
+        let details = await tomorrow.details(appID: 3159330, steam: nil)
+
+        #expect(details.artwork == Data("1800000000".utf8))
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.appending(path: "3159330").path)
+        #expect(files.filter { $0.hasPrefix("artwork-") }.count == 1)
+    }
+
+    @Test func noHeroMeansNoArtwork() async {
+        let http = FakeHTTPClient { request in
+            request.url?.path.contains("GetItems") == true
+                ? (200, Data(#"{"response":{"store_items":[{"appid":1,"assets":{}}]}}"#.utf8))
+                : (200, Data([0x0C]))
+        }
+        let details = await GameDetailsLoader(directory: makeTemporaryDirectory(), http: http).details(appID: 1, steam: nil)
+        #expect(details.artwork == nil)
+    }
+
+    @Test func cacheOverItsLimitDropsLeastRecentlyUsedGames() async throws {
+        let directory = makeTemporaryDirectory()
+        let http = steamHTTP()
+        let clock = Locked(Date())
+        func load(_ appID: Int, limit: Int) async {
+            clock.withValue { $0 += 60 }
+            _ = await GameDetailsLoader(directory: directory, http: http, now: { clock.current }, sizeLimit: limit)
+                .details(appID: appID, steam: steamAPI(http))
+        }
+        await load(1, limit: .max)
+        let oneGame = try directorySize(directory.appending(path: "1"))
+        let limit = oneGame * 5 / 2 // room for two games, not three
+
+        await load(2, limit: limit)
+        await load(3, limit: limit)   // over the limit: 1 is the least recently used
+        #expect(try gamesCached(in: directory) == [2, 3])
+
+        await load(2, limit: limit)   // 2 is now more recent than 3
+        await load(4, limit: limit)
+        #expect(try gamesCached(in: directory) == [2, 4])
+    }
+}
+
+private func directorySize(_ url: URL) throws -> Int {
+    let files = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey])
+    return try (files?.allObjects as? [URL] ?? []).reduce(0) { total, file in
+        total + (try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0)
+    }
+}
+
+private func gamesCached(in directory: URL) throws -> [Int] {
+    try FileManager.default.contentsOfDirectory(atPath: directory.path).compactMap(Int.init).sorted()
 }
