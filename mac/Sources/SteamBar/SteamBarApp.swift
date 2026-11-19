@@ -24,9 +24,21 @@ struct SteamBarApp: App {
             GameBrowserView(model: model)
         }
         .defaultSize(width: 980, height: 640)
+        .openOnlyOnRequest()
 
         Settings {
             SettingsView(model: model)
+        }
+    }
+}
+
+private extension Scene {
+    /// Keeps the Games window from opening at launch or being restored (macOS 15+).
+    func openOnlyOnRequest() -> some Scene {
+        if #available(macOS 15, *) {
+            return self.defaultLaunchBehavior(.suppressed).restorationBehavior(.disabled)
+        } else {
+            return self
         }
     }
 }

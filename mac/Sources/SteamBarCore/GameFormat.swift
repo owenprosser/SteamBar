@@ -10,6 +10,12 @@ public enum GameFormat {
         return String(format: "%.1f h", Double(minutes) / 60)
     }
 
+    /// The "last two weeks" figure: "None" for zero, nil when unknown.
+    public static func recentPlaytime(minutes: Int?) -> String? {
+        guard let minutes else { return nil }
+        return minutes == 0 ? "None" : playtime(minutes: minutes)
+    }
+
     /// The list row's second line, e.g. "Installed · 12.4 h".
     public static func subtitle(for game: Game) -> String {
         [game.install.map { $0.installed ? "Installed" : "Not installed" }, playtime(minutes: game.playtimeTotal)]

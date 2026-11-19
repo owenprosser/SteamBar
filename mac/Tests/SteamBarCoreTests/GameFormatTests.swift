@@ -10,6 +10,13 @@ struct GameFormatTests {
         #expect(GameFormat.playtime(minutes: 744) == "12.4 h")
     }
 
+    @Test func recentPlaytime() {
+        #expect(GameFormat.recentPlaytime(minutes: nil) == nil)
+        #expect(GameFormat.recentPlaytime(minutes: 0) == "None")
+        #expect(GameFormat.recentPlaytime(minutes: 45) == "45 min")
+        #expect(GameFormat.recentPlaytime(minutes: 744) == "12.4 h")
+    }
+
     @Test func subtitle() {
         var game = Game(appID: 1, name: "A", lastPlayed: nil, iconURL: nil, playtimeTotal: 744)
         #expect(GameFormat.subtitle(for: game) == "12.4 h")

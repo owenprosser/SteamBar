@@ -15,7 +15,7 @@ struct GameDetailView: View {
                 GroupBox("Stats") {
                     VStack {
                         LabeledContent("Total playtime", value: GameFormat.playtime(minutes: game.playtimeTotal) ?? "—")
-                        LabeledContent("Last two weeks", value: GameFormat.playtime(minutes: game.playtimeRecent) ?? "—")
+                        LabeledContent("Last two weeks", value: GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—")
                         LabeledContent("Last played", value: GameFormat.lastPlayed(game.lastPlayed))
                         LabeledContent("On the PC", value: GameFormat.installState(game.install))
                     }
@@ -29,6 +29,9 @@ struct GameDetailView: View {
         .navigationTitle(game.name)
         .task(id: game.appID) {
             details = nil
+            // Debounce so arrowing through the list doesn't fire a load per row.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
             let loaded = await model.details(for: game)
             guard !Task.isCancelled else { return }
             details = loaded
@@ -49,7 +52,6 @@ struct GameDetailView: View {
                     Button("Install on PC") { Task { await model.install(game) } }
                 } else {
                     Button("Play") { Task { await model.launch(game) } }
-                        .keyboardShortcut(.defaultAction)
                 }
                 Text(model.status)
                     .font(.caption)

@@ -14,7 +14,7 @@ struct AchievementsSection: View {
             EmptyView()
         default:
             GroupBox("Achievements") {
-                VStack(alignment: .leading, spacing: 10) {
+                LazyVStack(alignment: .leading, spacing: 10) {
                     switch result {
                     case .success(let summary?):
                         Text("\(summary.unlockedCount) of \(summary.achievements.count)")

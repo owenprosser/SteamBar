@@ -31,6 +31,7 @@ The checklists below cover what unit tests can't: the menu, Settings, and the re
 18. A game not installed on the PC shows Install on PC; clicking it opens Steam's install dialog on the PC and the status reads "Install started on PC — confirm in Steam on the PC." The desk doesn't switch.
 
 The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not used by the app) log to Console.app under subsystem `com.owenprosser.SteamBar`, category `DeskHardware`.
+19. Quit SteamBar with the Games window open, relaunch, and log in with Launch at login on: the Games window does not open by itself and no Dock icon appears.
 
 ## Hardware
 
