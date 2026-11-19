@@ -24,7 +24,7 @@ struct GameDetailView: View {
             gameDetails
             if showsStore {
                 // Slides in from the trailing edge and leaves the same way.
-                StoreWebView(url: storeURL)
+                StoreWebView(url: storeURL, onSwipeBack: closeStore)
                     .background(.background)
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                 .zIndex(1)
@@ -34,9 +34,7 @@ struct GameDetailView: View {
         .toolbar {
             if showsStore {
                 ToolbarItem(placement: .navigation) {
-                    Button {
-                        withAnimation(pageAnimation) { showsStore = false }
-                    } label: {
+                    Button(action: closeStore) {
                         Label("Back", systemImage: "chevron.backward")
                     }
                     .keyboardShortcut(.cancelAction)
@@ -55,6 +53,11 @@ struct GameDetailView: View {
     }
 
     private var storeURL: URL { SteamStore.storePageURL(appID: game.appID) }
+
+    /// Slides the store page back out to the trailing edge it came from.
+    private func closeStore() {
+        withAnimation(pageAnimation) { showsStore = false }
+    }
 
     /// Critically damped, no bounce: the page arrives because of a click, not a flick.
     private var pageAnimation: Animation {
