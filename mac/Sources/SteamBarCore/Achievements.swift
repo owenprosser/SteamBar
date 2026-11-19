@@ -1,0 +1,91 @@
+import Foundation
+
+/// One achievement: the game's schema entry with the player's unlock and its global rarity.
+public struct Achievement: Codable, Sendable, Hashable, Identifiable {
+    /// Steam's API name.
+    public let id: String
+    public var name: String
+    public var description: String?
+    public var hidden: Bool
+    /// nil while locked.
+    public var unlockedAt: Date?
+    public var iconURL: URL?
+    public var lockedIconURL: URL?
+    /// Percent of all players who have it.
+    public var globalPercent: Double?
+
+    public var isUnlocked: Bool { unlockedAt != nil }
+
+    public init(
+        id: String, name: String, description: String?, hidden: Bool, unlockedAt: Date?,
+        iconURL: URL?, lockedIconURL: URL?, globalPercent: Double?
+    ) {
+        self.id = id
+        self.name = name
+        self.description = description
+        self.hidden = hidden
+        self.unlockedAt = unlockedAt
+        self.iconURL = iconURL
+        self.lockedIconURL = lockedIconURL
+        self.globalPercent = globalPercent
+    }
+}
+
+/// A game's achievements in display order.
+public struct AchievementSummary: Codable, Sendable, Hashable {
+    /// Unlocked first, newest first; then locked, most common first so the rarest come last.
+    public let achievements: [Achievement]
+
+    public var unlockedCount: Int { achievements.count(where: \.isUnlocked) }
+
+    public init(achievements: [Achievement]) {
+        self.achievements = achievements.sorted(by: Self.displayOrder)
+    }
+
+    /// nil when the game has no stats or no achievements.
+    public static func build(
+        schema: [AchievementSchemaEntry], unlocked: [String: Date]?, percentages: [String: Double]
+    ) -> AchievementSummary? {
+        guard let unlocked, !schema.isEmpty else { return nil }
+        return AchievementSummary(achievements: schema.map { entry in
+            Achievement(
+                id: entry.apiName, name: entry.displayName, description: entry.description, hidden: entry.hidden,
+                unlockedAt: unlocked[entry.apiName], iconURL: entry.icon, lockedIconURL: entry.iconGray,
+                globalPercent: percentages[entry.apiName])
+        })
+    }
+
+    private static func displayOrder(_ lhs: Achievement, _ rhs: Achievement) -> Bool {
+        switch (lhs.unlockedAt, rhs.unlockedAt) {
+        case let (left?, right?) where left != right: return left > right
+        case (.some, nil): return true
+        case (nil, .some): return false
+        case (nil, nil):
+            let left = lhs.globalPercent ?? -1, right = rhs.globalPercent ?? -1
+            if left != right { return left > right }
+            return lhs.name < rhs.name
+        default: return lhs.name < rhs.name
+        }
+    }
+}
+
+/// One entry of `GetSchemaForGame`.
+public struct AchievementSchemaEntry: Codable, Sendable, Hashable {
+    public var apiName: String
+    public var displayName: String
+    public var description: String?
+    public var hidden: Bool
+    public var icon: URL?
+    public var iconGray: URL?
+
+    public init(
+        apiName: String, displayName: String, description: String?, hidden: Bool, icon: URL?, iconGray: URL?
+    ) {
+        self.apiName = apiName
+        self.displayName = displayName
+        self.description = description
+        self.hidden = hidden
+        self.icon = icon
+        self.iconGray = iconGray
+    }
+}

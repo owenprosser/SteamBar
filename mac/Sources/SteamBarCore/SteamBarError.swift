@@ -7,6 +7,7 @@ public enum SteamBarError: Error, Equatable, LocalizedError {
     case gameStartTimedOut
     case wakeFailed(errno: Int32)
     case keychain(OSStatus)
+    case privateProfile
 
     public var errorDescription: String? {
         switch self {
@@ -16,6 +17,8 @@ public enum SteamBarError: Error, Equatable, LocalizedError {
         case .gameStartTimedOut: "The game didn't start on the PC."
         case .wakeFailed(let code): "Couldn't send the Wake-on-LAN packet (errno \(code))."
         case .keychain(let status): "Keychain error \(status)."
+        case .privateProfile:
+            "Achievements are private — set Game details to Public in your Steam privacy settings."
         }
     }
 }
