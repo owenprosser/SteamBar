@@ -88,7 +88,9 @@ After a wake the agent only runs once a user is logged in. For an unattended gam
 
 ## How it behaves
 
-- `GET /status`, `GET /games`, `GET /games/{appId}/icon`, `POST /launch`, `POST /switch` as in the spec; all need `Authorization: Bearer <token>`.
+- `GET /status`, `GET /games`, `GET /games/{appId}/icon`, `POST /launch`, `POST /install`, `POST /switch` as in the spec; all need `Authorization: Bearer <token>`.
+- `/games` entries include `sizeOnDisk` (bytes, when the manifest has it) and `updatePending` (Steam has an update queued).
+- `POST /install {appId}` opens Steam's install dialog for the game (`steam://install/<appId>`). It never switches the desk.
 - Games: every installed game (`appmanifest_*.acf` in each Steam library folder), with last-played times from the signed-in Steam user's `localconfig.vdf`. Played games that are no longer installed are not listed (Steam doesn't keep their names locally); the Mac gets those from the Steam Web API.
 - Icons: from Steam's library cache. Missing icons return 404 and the Mac falls back to the Steam CDN.
 - Switch-back: Steam's `HKCU\Software\Valve\Steam\RunningAppID` is polled every second. When it goes from a game to 0 after a launch from the Mac, the agent switches the monitor to `macInput`, then each enabled device to its `macChannel`. Games started on the PC never switch the desk. If no game starts within 3 minutes of a launch request, the request is forgotten.
@@ -112,3 +114,4 @@ After a wake the agent only runs once a user is logged in. For an unattended gam
 11. Change `port`, Reload Config: the agent answers on the new port only. Break the JSON, Reload Config: an error balloon names the problem and the old settings stay in effect.
 12. Tray › Start at Login is checked after clicking it; sign out and in: the agent starts. Click again to remove it.
 13. Wake-on-LAN: shut the PC down (or sleep it), pick a game on the Mac: the PC wakes, logs in, the agent starts and the game launches.
+14. From the Mac's Games window, Install on PC for a game that isn't installed: Steam's install dialog opens on the PC; nothing switches.

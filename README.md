@@ -8,6 +8,8 @@ A Mac menu bar app for a desk where a Mac and a Windows gaming PC share one moni
 
 Pick a Steam game from the menu and SteamBar wakes the PC, starts the game, then switches the monitor input and the keyboard and mouse over to the PC. When you quit the game, a small agent on the PC switches everything back to the Mac.
 
+Browse Games… opens a window with your whole Steam library: search it, see playtime, achievements and store info, play a game or install it on the PC.
+
 <p align="center">
   <img src="assets/demo.webp" width="800" alt="Animation: SteamBar's menu starts a game, wakes the PC and switches the monitor, keyboard and mouse to it; quitting the game makes the PC agent switch them back to the Mac">
 </p>

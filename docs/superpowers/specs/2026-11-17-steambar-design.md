@@ -73,9 +73,10 @@ Default port 47830. All requests require `Authorization: Bearer <token>`. LAN on
 | Method | Path | Result |
 |---|---|---|
 | GET | `/status` | `{ online, hostname, macAddress, steamRunning, runningAppId? }` — `macAddress` is that of the adapter that served the request |
-| GET | `/games` | `[{ appId, name, lastPlayed, installed }]` — installed games only (those with an app manifest); `lastPlayed` in Unix seconds, 0 if never played |
+| GET | `/games` | `[{ appId, name, lastPlayed, installed, sizeOnDisk?, updatePending }]` — installed games only (those with an app manifest); `lastPlayed` in Unix seconds, 0 if never played; `sizeOnDisk` in bytes, omitted when unknown |
 | GET | `/games/{appId}/icon` | Image bytes from Steam's library cache (usually JPEG, with matching Content-Type); 404 if none |
 | POST | `/launch` `{ appId }` | 202; sets the launched-from-Mac flag |
+| POST | `/install` `{ appId }` | 202; opens Steam's install dialog (`steam://install/<appId>`); never switches the desk |
 | POST | `/switch` `{ to: "mac" \| "pc" }` | Manual desk switch performed by the agent; 200 `{switched, failures}`, 500 if any step failed, 400 for a bad `to` |
 
 ## Launch flow (Mac)
