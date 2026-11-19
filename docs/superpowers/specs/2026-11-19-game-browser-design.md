@@ -53,7 +53,7 @@ The menu bar menu is unchanged: it shows the 10 most recently played games.
 | Artwork | `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/<id>/library_hero.jpg` and `header.jpg` | 7 days |
 | Achievement icons | URLs from the schema | 7 days |
 
-Details are fetched only when a game is selected. Cached data is shown immediately; stale data is shown and refreshed in the background. With no network, whatever is cached is shown and missing sections show their failure line.
+Details are fetched only when a game is selected. Data younger than its cache age is shown without a request; older data is re-fetched, and if that fails the old data is shown instead. With no network, whatever is cached is shown and missing sections show their failure line.
 
 A Steam Web API key and SteamID64 are required for playtime and achievements; without them those sections show "Add your Steam API key in Settings to see achievements." The store and artwork need no key.
 
@@ -62,7 +62,7 @@ A Steam Web API key and SteamID64 are required for playtime and achievements; wi
 ### SteamBarCore
 
 - **`Game`** — adds `playtimeTotal: Int?` and `playtimeRecent: Int?` (minutes; nil when only the agent knows the game) and `install: InstallState?` (`installed: Bool`, `sizeOnDisk: Int64?`, `updatePending: Bool`; nil = the PC never reported this game). Decoding an old `games.json` without these fields must succeed.
-- **`GameMerger`** — `library(agent:web:)` returns every game from both sources (agent wins for name and install state; latest last-played wins). A web game missing from a successful agent response is `install = .notInstalled`; when the agent didn't answer, the previous install state from the cached library is kept. The menu's list is `recent(from: library, limit: 10)` (the current filter and sort).
+- **`GameMerger`** — `library(agent:web:)` returns every game from both sources (agent wins for name and install state; latest last-played wins). When the Web API doesn't answer, the previous library stands in for it. Agent-only games that were never played (Steam tools such as Steamworks Common Redistributables) are left out. A web game missing from a successful agent response is `install = .notInstalled`; when the agent didn't answer, the previous install state from the cached library is kept. The menu's list is `recent(from: library, limit: 10)` (the current filter and sort).
 - **`AppModel`** — `games` becomes the full library (cached in `games.json`); `menuGames` is the recent 10. New `install(_ game:)`.
 - **`SteamWebAPI`** — `ownedGames` reads the playtime fields; new `playerAchievements(appID:)`, `achievementSchema(appID:)`, `globalAchievementPercentages(appID:)`.
 - **`SteamStore`** — `appDetails(appID:) -> StoreDetails?` (nil when the store has no page for the app).
@@ -105,7 +105,7 @@ Install progress is not tracked; the next refresh picks up the new install state
 
 ## Testing
 
-- Unit tests with fixture JSON for: the three achievement endpoints (including private-profile and no-stats responses), `appdetails` (including `success: false`), playtime parsing, `GameMerger.library` (install state from agent, kept when the agent is offline, marked not installed when absent from a successful response), cache expiry and fallback to stale data in `GameDetailsLoader`, `BrowserModel` search/filter/sort, achievement ordering, playtime formatting, and decoding an old `games.json`.
+- Unit tests with fixture JSON for: the three achievement endpoints (including private-profile and no-stats responses), `appdetails` (including `success: false`), playtime parsing, `GameMerger.library` (install state from agent, kept when the agent is offline, marked not installed when absent from a successful response), cache expiry and fallback to expired data in `GameDetailsLoader`, `BrowserModel` search/filter/sort, achievement ordering, playtime formatting, and decoding an old `games.json`.
 - Agent: xUnit tests for `sizeOnDisk`/`updatePending` from manifest fixtures and for `POST /install` (202, 400, 401, launcher called, flag not set).
 - Manual checklist additions in `docs/testing.md`: open/close the window (Dock icon appears and goes), search/filter/sort, details for a game with and without achievements, offline behaviour, Install on PC.
 
