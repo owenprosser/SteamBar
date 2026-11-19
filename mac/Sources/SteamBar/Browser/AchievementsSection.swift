@@ -49,11 +49,11 @@ struct AchievementsSection: View {
                     value: isPlaceholder ? 0 : Double(summary.unlockedCount),
                     total: Double(max(summary.achievements.count, 1)))
                     .transaction { $0.animation = nil }
-                KindPicker(summary: summary, kind: kind)
+                KindPicker(kind: kind)
                 AchievementList(model: model, appID: appID, achievements: Array(all.prefix(AchievementSummary.previewCount)),
                                 kind: kind.wrappedValue)
                 if all.count > AchievementSummary.previewCount {
-                    Button("Show All \(all.count)") { showsAll = true }
+                    Button("Show All") { showsAll = true }
                         .popover(isPresented: $showsAll, arrowEdge: .trailing) {
                             AllAchievements(model: model, appID: appID, summary: summary, kind: kind)
                         }
@@ -107,13 +107,12 @@ private struct SectionHeading: View {
 }
 
 private struct KindPicker: View {
-    let summary: AchievementSummary
     @Binding var kind: AchievementsSection.Kind
 
     var body: some View {
         Picker("Show", selection: $kind) {
-            Text("Unlocked \(summary.unlocked.count)").tag(AchievementsSection.Kind.unlocked)
-            Text("Locked \(summary.locked.count)").tag(AchievementsSection.Kind.locked)
+            Text("Unlocked").tag(AchievementsSection.Kind.unlocked)
+            Text("Locked").tag(AchievementsSection.Kind.locked)
         }
         .pickerStyle(.segmented)
         .labelsHidden()
@@ -152,7 +151,7 @@ private struct AllAchievements: View {
         let achievements = summary.achievements(of: kind)
         VStack(alignment: .leading, spacing: 12) {
             SectionHeading(summary: summary)
-            KindPicker(summary: summary, kind: $kind)
+            KindPicker(kind: $kind)
             if achievements.isEmpty {
                 Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
                     .textStyle(.detail)
