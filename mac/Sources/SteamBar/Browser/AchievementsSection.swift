@@ -54,7 +54,6 @@ struct AchievementsSection: View {
                                 kind: kind.wrappedValue)
                 if all.count > AchievementSummary.previewCount {
                     Button("Show All \(all.count)") { showsAll = true }
-                        .buttonStyle(.link)
                         .popover(isPresented: $showsAll, arrowEdge: .trailing) {
                             AllAchievements(model: model, appID: appID, summary: summary, kind: kind)
                         }
