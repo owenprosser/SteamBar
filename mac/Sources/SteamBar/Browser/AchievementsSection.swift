@@ -78,8 +78,8 @@ struct AchievementsSection: View {
         }
     }
 
-    /// Five rows shaped like real ones, drawn redacted while achievements load.
-    private static let placeholder = AchievementSummary(achievements: (1...5).map { index in
+    /// Rows shaped like real ones, drawn redacted while achievements load.
+    private static let placeholder = AchievementSummary(achievements: (1...AchievementSummary.previewCount).map { index in
         Achievement(
             id: "placeholder-\(index)", name: "Achievement name", description: "What it takes to unlock this one",
             hidden: false, unlockedAt: Date(timeIntervalSince1970: TimeInterval(index)), iconURL: nil,
@@ -134,9 +134,14 @@ private struct AchievementList: View {
             Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
                 .textStyle(.detail)
         }
-        VStack(alignment: .leading, spacing: 12) {
+        // Adaptive columns: as many as fit, like achievements in the Games app; one in a narrow window.
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 280), spacing: 16, alignment: .topLeading)],
+            alignment: .leading, spacing: 12
+        ) {
             ForEach(achievements) { achievement in
                 AchievementRow(model: model, appID: appID, achievement: achievement)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -182,9 +187,14 @@ private struct AllAchievements: View {
     private static let unscrolledLimit = 6
 
     private func rows(_ achievements: [Achievement]) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        // Adaptive columns: as many as fit, like achievements in the Games app; one in a narrow window.
+        LazyVGrid(
+            columns: [GridItem(.adaptive(minimum: 280), spacing: 16, alignment: .topLeading)],
+            alignment: .leading, spacing: 12
+        ) {
             ForEach(achievements) { achievement in
                 AchievementRow(model: model, appID: appID, achievement: achievement)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

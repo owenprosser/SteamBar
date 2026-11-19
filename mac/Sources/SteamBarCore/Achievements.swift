@@ -38,8 +38,9 @@ public struct AchievementSummary: Codable, Sendable, Hashable {
 
     public var unlockedCount: Int { achievements.count(where: \.isUnlocked) }
 
-    /// How many achievements the browser shows before "Show All".
-    public static let previewCount = 5
+    /// How many achievements the browser shows before "Show All": fills two columns of three or
+    /// three columns of two.
+    public static let previewCount = 6
 
     /// Newest first.
     public var unlocked: [Achievement] { achievements.filter(\.isUnlocked) }
