@@ -2,8 +2,8 @@ import AppKit
 import SteamBarCore
 import SwiftUI
 
-/// Progress, an Unlocked / Locked switch and the first few of that kind, expanding to all of them;
-/// nothing when the game has none.
+/// Progress, an Unlocked / Locked switch and the first few of that kind, with Show All opening every
+/// achievement of that kind in a popover; nothing when the game has none.
 struct AchievementsSection: View {
     enum Kind: Hashable {
         case unlocked, locked
@@ -22,7 +22,7 @@ struct AchievementsSection: View {
         case .success(nil):
             EmptyView()
         case .success(let summary?):
-            content(summary)
+            content(summary, isPlaceholder: false)
         case .failure(let error):
             GroupBox {
                 Text(GameFormat.achievementsError(error))
@@ -33,69 +33,48 @@ struct AchievementsSection: View {
                 Text("Achievements").textStyle(.sectionTitle)
             }
         case nil:
-            content(Self.placeholder)
+            content(Self.placeholder, isPlaceholder: true)
                 .redacted(reason: .placeholder)
                 .disabled(true)
         }
     }
 
-    private func content(_ summary: AchievementSummary) -> some View {
-        let kind = chosenKind ?? (summary.unlockedCount > 0 ? .unlocked : .locked)
-        let all = kind == .unlocked ? summary.unlocked : summary.locked
-        let shown = showsAll ? all : Array(all.prefix(AchievementSummary.previewCount))
+    private func content(_ summary: AchievementSummary, isPlaceholder: Bool) -> some View {
+        let kind = kindBinding(for: summary)
+        let all = summary.achievements(of: kind.wrappedValue)
         return GroupBox {
             VStack(alignment: .leading, spacing: 12) {
-                ProgressView(value: Double(summary.unlockedCount), total: Double(summary.achievements.count))
-                Picker("Show", selection: kindBinding(current: kind)) {
-                    Text("Unlocked \(summary.unlocked.count)").tag(Kind.unlocked)
-                    Text("Locked \(summary.locked.count)").tag(Kind.locked)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                if all.isEmpty {
-                    Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
-                        .textStyle(.detail)
-                }
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(shown) { achievement in
-                        AchievementRow(model: model, appID: appID, achievement: achievement)
-                    }
-                }
+                // Empty while loading, then straight to the real value: never sweeps down from full.
+                ProgressView(
+                    value: isPlaceholder ? 0 : Double(summary.unlockedCount),
+                    total: Double(max(summary.achievements.count, 1)))
+                    .transaction { $0.animation = nil }
+                KindPicker(summary: summary, kind: kind)
+                AchievementList(model: model, appID: appID, achievements: Array(all.prefix(AchievementSummary.previewCount)),
+                                kind: kind.wrappedValue)
                 if all.count > AchievementSummary.previewCount {
-                    Button(showsAll ? "Show Fewer" : "Show All \(all.count)") {
-                        withAnimation(animation) { showsAll.toggle() }
-                    }
-                    .buttonStyle(.link)
+                    Button("Show All \(all.count)") { showsAll = true }
+                        .buttonStyle(.link)
+                        .popover(isPresented: $showsAll, arrowEdge: .trailing) {
+                            AllAchievements(model: model, appID: appID, summary: summary, kind: kind)
+                        }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(4)
         } label: {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Achievements").textStyle(.sectionTitle)
-                Spacer()
-                Text("\(summary.unlockedCount) of \(summary.achievements.count)")
-                    .textStyle(.label)
-                    .monospacedDigit()
-            }
+            SectionHeading(summary: summary)
         }
     }
 
-    /// Switching kind starts again from the short list.
-    private func kindBinding(current: Kind) -> Binding<Kind> {
-        Binding {
-            current
+    /// Unlocked by default when there are any, otherwise Locked, until the user picks.
+    private func kindBinding(for summary: AchievementSummary) -> Binding<Kind> {
+        let defaultKind: Kind = summary.unlockedCount > 0 ? .unlocked : .locked
+        return Binding {
+            chosenKind ?? defaultKind
         } set: { newKind in
-            withAnimation(animation) {
-                chosenKind = newKind
-                showsAll = false
-            }
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) { chosenKind = newKind }
         }
-    }
-
-    private var animation: Animation? {
-        reduceMotion ? nil : .snappy(duration: 0.25)
     }
 
     /// Five rows shaped like real ones, drawn redacted while achievements load.
@@ -105,6 +84,91 @@ struct AchievementsSection: View {
             hidden: false, unlockedAt: Date(timeIntervalSince1970: TimeInterval(index)), iconURL: nil,
             lockedIconURL: nil, globalPercent: 10)
     })
+}
+
+private extension AchievementSummary {
+    func achievements(of kind: AchievementsSection.Kind) -> [Achievement] {
+        kind == .unlocked ? unlocked : locked
+    }
+}
+
+/// "Achievements" with "23 of 50" on the trailing edge.
+private struct SectionHeading: View {
+    let summary: AchievementSummary
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("Achievements").textStyle(.sectionTitle)
+            Spacer()
+            Text("\(summary.unlockedCount) of \(summary.achievements.count)")
+                .textStyle(.label)
+                .monospacedDigit()
+        }
+    }
+}
+
+private struct KindPicker: View {
+    let summary: AchievementSummary
+    @Binding var kind: AchievementsSection.Kind
+
+    var body: some View {
+        Picker("Show", selection: $kind) {
+            Text("Unlocked \(summary.unlocked.count)").tag(AchievementsSection.Kind.unlocked)
+            Text("Locked \(summary.locked.count)").tag(AchievementsSection.Kind.locked)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
+/// The section's short list, or an explanation when this kind is empty.
+private struct AchievementList: View {
+    let model: AppModel
+    let appID: Int
+    let achievements: [Achievement]
+    let kind: AchievementsSection.Kind
+
+    var body: some View {
+        if achievements.isEmpty {
+            Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
+                .textStyle(.detail)
+        }
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(achievements) { achievement in
+                AchievementRow(model: model, appID: appID, achievement: achievement)
+            }
+        }
+    }
+}
+
+/// Show All's popover: the same switch over a lazily built list of every achievement of that kind.
+private struct AllAchievements: View {
+    let model: AppModel
+    let appID: Int
+    let summary: AchievementSummary
+    @Binding var kind: AchievementsSection.Kind
+
+    var body: some View {
+        let achievements = summary.achievements(of: kind)
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(summary: summary)
+            KindPicker(summary: summary, kind: $kind)
+            if achievements.isEmpty {
+                Text(kind == .unlocked ? "None unlocked yet." : "Every achievement is unlocked.")
+                    .textStyle(.detail)
+                Spacer()
+            } else {
+                List(achievements) { achievement in
+                    AchievementRow(model: model, appID: appID, achievement: achievement)
+                        .padding(.vertical, 4)
+                }
+                .listStyle(.plain)
+            }
+        }
+        .padding()
+        .frame(width: 420, height: 520)
+    }
 }
 
 private struct AchievementRow: View {
