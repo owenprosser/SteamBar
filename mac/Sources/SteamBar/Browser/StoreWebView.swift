@@ -1,41 +1,9 @@
-import AppKit
 import SwiftUI
 import WebKit
 
-/// A game's Steam store page shown in the detail pane, with Back to return to the game.
-struct StorePageView: View {
-    let url: URL
-    let close: () -> Void
-    @State private var isLoading = true
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: close) {
-                    Label("Back", systemImage: "chevron.backward")
-                }
-                .keyboardShortcut(.cancelAction)
-                Spacer()
-                if isLoading {
-                    ProgressView().controlSize(.small)
-                }
-                Button {
-                    openURL(url)
-                } label: {
-                    Label("Open in Browser", systemImage: "safari")
-                }
-            }
-            .padding(10)
-            Divider()
-            StoreWebView(url: url, isLoading: $isLoading)
-        }
-        .background(.background)
-    }
-}
-
 /// WKWebView, the WebKit engine Safari uses, for SwiftUI on macOS 14.
-private struct StoreWebView: NSViewRepresentable {
+/// The detail pane's toolbar carries Back, the loading indicator and Open in Browser.
+struct StoreWebView: NSViewRepresentable {
     let url: URL
     @Binding var isLoading: Bool
 

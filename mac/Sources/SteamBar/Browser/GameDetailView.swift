@@ -10,6 +10,8 @@ struct GameDetailView: View {
     @State private var details: GameDetails?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsStore = false
+    @State private var storeIsLoading = true
+    @Environment(\.openURL) private var openURL
 
     init(model: AppModel, game: Game) {
         self.model = model
@@ -23,15 +25,42 @@ struct GameDetailView: View {
             gameDetails
             if showsStore {
                 // Slides in from the trailing edge and leaves the same way.
-                StorePageView(url: SteamStore.storePageURL(appID: game.appID)) {
-                    withAnimation(pageAnimation) { showsStore = false }
-                }
-                .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                StoreWebView(url: storeURL, isLoading: $storeIsLoading)
+                    .background(.background)
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                 .zIndex(1)
             }
         }
         .clipped()
+        .toolbar {
+            if showsStore {
+                ToolbarItem(placement: .navigation) {
+                    Button {
+                        withAnimation(pageAnimation) { showsStore = false }
+                    } label: {
+                        Label("Back", systemImage: "chevron.backward")
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .help("Back to \(game.name)")
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    if storeIsLoading {
+                        ProgressView().controlSize(.small)
+                    }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        openURL(storeURL)
+                    } label: {
+                        Label("Open in Browser", systemImage: "safari")
+                    }
+                    .help("Open in Browser")
+                }
+            }
+        }
     }
+
+    private var storeURL: URL { SteamStore.storePageURL(appID: game.appID) }
 
     /// Critically damped, no bounce: the page arrives because of a click, not a flick.
     private var pageAnimation: Animation {
@@ -77,6 +106,7 @@ struct GameDetailView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy)
                 Button {
+                    storeIsLoading = true
                     withAnimation(pageAnimation) { showsStore = true }
                 } label: {
                     Label("Store Page", systemImage: "bag")
