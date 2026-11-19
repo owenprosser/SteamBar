@@ -8,11 +8,11 @@ struct MenuContent: View {
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
-        if model.games.isEmpty {
+        if model.menuGames.isEmpty {
             Button("No games — check Settings") {}
                 .disabled(true)
         }
-        ForEach(model.games) { game in
+        ForEach(model.menuGames) { game in
             Button {
                 Task { await model.launch(game) }
             } label: {

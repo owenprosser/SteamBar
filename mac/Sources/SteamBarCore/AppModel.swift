@@ -38,13 +38,18 @@ public struct AppEnvironment {
 @MainActor
 @Observable
 public final class AppModel {
+    /// Every game in the library, most recently played first.
     public private(set) var games: [Game]
+    /// The menu's recently played games.
+    public var menuGames: [Game] { GameMerger.recent(from: games) }
     public private(set) var icons: [Int: Data] = [:]
     public private(set) var status = "PC: Unknown"
     public private(set) var isBusy = false
 
     @ObservationIgnored private let environment: AppEnvironment
     @ObservationIgnored private var isRefreshing = false
+    /// Whether the last refresh reached the agent, so icon lookups only fall back to it while it's up.
+    @ObservationIgnored private var agentIsOnline = false
     /// Secrets read once at launch. A Keychain read can block on an access prompt, which must
     /// not happen on every refresh or while the menu is open.
     @ObservationIgnored private var secrets: [SecretAccount: String]
@@ -102,12 +107,20 @@ public final class AppModel {
         let webGames = try? await steam(for: settings)?.ownedGames()
 
         if agentGames != nil || webGames != nil {
-            games = GameMerger.merge(agent: agentGames, web: webGames)
+            games = GameMerger.library(agent: agentGames, web: webGames, previous: games)
             try? environment.gameCache.save(games)
         }
-        for game in games where icons[game.appID] == nil {
-            icons[game.appID] = await environment.iconCache.iconData(for: game, agent: onlineAgent)
+        agentIsOnline = onlineAgent != nil
+        for game in menuGames {
+            await loadIcon(for: game)
         }
+    }
+
+    /// Loads a game's icon into `icons` unless it's there already.
+    public func loadIcon(for game: Game) async {
+        guard icons[game.appID] == nil else { return }
+        let agent = agentIsOnline ? agent(for: settings) : nil
+        icons[game.appID] = await environment.iconCache.iconData(for: game, agent: agent)
     }
 
     public func launch(_ game: Game) async {

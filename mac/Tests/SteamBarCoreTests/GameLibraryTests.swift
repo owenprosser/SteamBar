@@ -7,36 +7,66 @@ private func game(_ id: Int, _ name: String, played: TimeInterval?, icon: String
          iconURL: icon.flatMap(URL.init(string:)))
 }
 
+private let installed = InstallState(installed: true)
+
 struct GameMergerTests {
-    @Test func webOnlySortsFiltersAndCaps() {
-        let web = (1...12).map { game($0, "G\($0)", played: TimeInterval($0 * 100)) } + [game(99, "Never", played: nil)]
-        let merged = GameMerger.merge(agent: nil, web: web)
-        #expect(merged.count == 10)
-        #expect(merged.first?.appID == 12)
-        #expect(merged.last?.appID == 3)
-        #expect(!merged.contains { $0.appID == 99 })
+    @Test func recentSortsFiltersAndCaps() {
+        let library = (1...12).map { game($0, "G\($0)", played: TimeInterval($0 * 100)) } + [game(99, "Never", played: nil)]
+        let recent = GameMerger.recent(from: library)
+        #expect(recent.count == 10)
+        #expect(recent.first?.appID == 12)
+        #expect(recent.last?.appID == 3)
+        #expect(!recent.contains { $0.appID == 99 })
     }
 
-    @Test func agentWinsNameKeepsWebIconTakesLatestPlay() {
+    @Test func agentWinsNameAndInstallKeepsWebIconTakesLatestPlay() {
         let web = [game(1, "Web Name", played: 500, icon: "https://cdn/1.jpg"), game(2, "Only Web", played: 100)]
-        let agent = [game(1, "Agent Name", played: 300), game(3, "Only Agent", played: 200)]
+        var agentGame = game(1, "Agent Name", played: 300)
+        agentGame.install = installed
+        var agentOnly = game(3, "Only Agent", played: 200)
+        agentOnly.install = installed
 
-        let merged = GameMerger.merge(agent: agent, web: web)
+        let library = GameMerger.library(agent: [agentGame, agentOnly], web: web, previous: [])
 
-        #expect(merged == [
-            game(1, "Agent Name", played: 500, icon: "https://cdn/1.jpg"),
-            game(3, "Only Agent", played: 200),
-            game(2, "Only Web", played: 100),
-        ])
+        var expected1 = game(1, "Agent Name", played: 500, icon: "https://cdn/1.jpg")
+        expected1.install = installed
+        var expected2 = game(2, "Only Web", played: 100)
+        expected2.install = .notInstalled
+        #expect(library == [expected1, agentOnly, expected2])
+    }
+
+    @Test func dropsAgentOnlyGamesNeverPlayed() {
+        let tool = game(228980, "Steamworks Common Redistributables", played: nil)
+        #expect(GameMerger.library(agent: [tool], web: [], previous: []).isEmpty)
+    }
+
+    @Test func keepsNeverPlayedWebGamesLastByName() {
+        let web = [game(1, "Zed", played: nil), game(2, "Alpha", played: nil), game(3, "Played", played: 10)]
+        #expect(GameMerger.library(agent: nil, web: web, previous: []).map(\.name) == ["Played", "Alpha", "Zed"])
+    }
+
+    @Test func offlineAgentKeepsPreviousInstallState() {
+        var previous = game(1, "A", played: 10)
+        previous.install = InstallState(installed: true, sizeOnDisk: 5)
+
+        let library = GameMerger.library(agent: nil, web: [game(1, "A", played: 20)], previous: [previous])
+
+        #expect(library.first?.install == InstallState(installed: true, sizeOnDisk: 5))
+        #expect(library.first?.lastPlayed == Date(timeIntervalSince1970: 20))
+    }
+
+    @Test func missingWebListFallsBackToPrevious() {
+        let previous = [game(1, "Owned", played: nil)]
+        #expect(GameMerger.library(agent: [], web: nil, previous: previous).map(\.appID) == [1])
     }
 
     @Test func tiesSortByName() {
-        let merged = GameMerger.merge(agent: [game(1, "B", played: 1), game(2, "A", played: 1)], web: nil)
-        #expect(merged.map(\.name) == ["A", "B"])
+        let library = GameMerger.library(agent: nil, web: [game(1, "B", played: 1), game(2, "A", played: 1)], previous: [])
+        #expect(library.map(\.name) == ["A", "B"])
     }
 
     @Test func nothingGivesNothing() {
-        #expect(GameMerger.merge(agent: nil, web: nil).isEmpty)
+        #expect(GameMerger.library(agent: nil, web: nil, previous: []).isEmpty)
     }
 }
 

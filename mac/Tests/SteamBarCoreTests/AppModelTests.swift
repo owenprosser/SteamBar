@@ -57,6 +57,27 @@ private struct Fixture {
 
 @MainActor
 struct AppModelTests {
+    @Test func libraryHoldsEveryGameMenuShowsRecentTen() async throws {
+        let fixture = Fixture()
+        try fixture.configureSteam()
+        let entries = (1...12).map { #"{"appid":\#($0),"name":"G\#($0)","img_icon_url":"i\#($0)","rtime_last_played":\#($0 * 100)}"# }
+            + [#"{"appid":99,"name":"Never","img_icon_url":"n","rtime_last_played":0}"#]
+        let json = #"{"response":{"games":["# + entries.joined(separator: ",") + "]}}"
+        let http = FakeHTTPClient { request in
+            request.url?.host == "api.steampowered.com" ? (200, Data(json.utf8)) : (200, Data([0x01]))
+        }
+        let model = fixture.model(http: http)
+
+        await model.refresh()
+
+        #expect(model.games.count == 13)
+        #expect(model.menuGames.count == 10)
+        #expect(model.icons.count == 10) // only the menu's icons load during refresh
+
+        await model.loadIcon(for: model.games.last!)
+        #expect(model.icons[99] == Data([0x01]))
+    }
+
     @Test func refreshFromSteamOnly() async throws {
         let fixture = Fixture()
         try fixture.configureSteam()

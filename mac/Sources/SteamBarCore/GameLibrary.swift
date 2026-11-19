@@ -3,27 +3,44 @@ import Foundation
 public enum GameMerger {
     public static let menuLimit = 10
 
-    /// Combines the agent's list (installed games, authoritative names) with the Web API's
-    /// (works while the PC is off, has icon URLs) into the menu's recently-played list.
-    public static func merge(agent: [Game]?, web: [Game]?, limit: Int = menuLimit) -> [Game] {
-        var byID = Dictionary((web ?? []).map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
-        for agentGame in agent ?? [] {
-            guard var merged = byID[agentGame.appID] else {
-                byID[agentGame.appID] = agentGame
-                continue
+    /// Every game from the Web API (or, when it didn't answer, `previous`) and the agent. The agent
+    /// wins for names and install state; when it didn't answer, install states carry over from `previous`.
+    /// Agent-only games never played (Steam tools) are left out.
+    public static func library(agent: [Game]?, web: [Game]?, previous: [Game]) -> [Game] {
+        var byID = Dictionary((web ?? previous).map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
+        if let agent {
+            for id in byID.keys { byID[id]?.install = .notInstalled }
+            for agentGame in agent {
+                guard var merged = byID[agentGame.appID] else {
+                    if agentGame.lastPlayed != nil { byID[agentGame.appID] = agentGame }
+                    continue
+                }
+                merged.name = agentGame.name
+                merged.lastPlayed = [merged.lastPlayed, agentGame.lastPlayed].compactMap { $0 }.max()
+                merged.iconURL = agentGame.iconURL ?? merged.iconURL
+                merged.install = agentGame.install
+                byID[agentGame.appID] = merged
             }
-            merged.name = agentGame.name
-            merged.lastPlayed = [merged.lastPlayed, agentGame.lastPlayed].compactMap { $0 }.max()
-            merged.iconURL = agentGame.iconURL ?? merged.iconURL
-            byID[agentGame.appID] = merged
+        } else {
+            let previousByID = Dictionary(previous.map { ($0.appID, $0) }, uniquingKeysWith: { first, _ in first })
+            for id in byID.keys { byID[id]?.install = previousByID[id]?.install }
         }
-        return byID.values
-            .filter { $0.lastPlayed != nil }
-            .sorted { lhs, rhs in
-                lhs.lastPlayed == rhs.lastPlayed ? lhs.name < rhs.name : lhs.lastPlayed! > rhs.lastPlayed!
-            }
-            .prefix(limit)
-            .map { $0 }
+        return byID.values.sorted(by: mostRecentFirst)
+    }
+
+    /// The menu's list: played games only, most recent first.
+    public static func recent(from library: [Game], limit: Int = menuLimit) -> [Game] {
+        Array(library.filter { $0.lastPlayed != nil }.sorted(by: mostRecentFirst).prefix(limit))
+    }
+
+    /// Played before never played, newer first; ties and never-played games by name.
+    public static func mostRecentFirst(_ lhs: Game, _ rhs: Game) -> Bool {
+        switch (lhs.lastPlayed, rhs.lastPlayed) {
+        case let (left?, right?) where left != right: left > right
+        case (.some, nil): true
+        case (nil, .some): false
+        default: lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+        }
     }
 }
 
