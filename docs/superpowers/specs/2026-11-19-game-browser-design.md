@@ -46,7 +46,7 @@ The menu bar menu is unchanged: it shows the 10 most recently played games.
 |---|---|---|
 | Library, names, icons, last played, total and 2-week playtime | Steam Web API `IPlayerService/GetOwnedGames` (`playtime_forever`, `playtime_2weeks`) | `games.json`, refreshed as now |
 | Install state, size on disk, update pending | Agent `GET /games` | in `games.json` (last known) |
-| Player achievements | `ISteamUserStats/GetPlayerAchievements/v1` (key, steamid, appid) | 24 h |
+| Player achievements | `ISteamUserStats/GetPlayerAchievements/v1` (key, steamid, appid) | 2 min; rechecked every 2 min while the game's page is open |
 | Achievement names, descriptions, icons, hidden flag | `ISteamUserStats/GetSchemaForGame/v2` (key, appid) | 7 days |
 | Global rarity | `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2` (gameid) | 7 days |
 | Description, developer, publisher, release date, genres | `https://store.steampowered.com/api/appdetails?appids=<id>` (unofficial; ~200 requests / 5 min) | 7 days |

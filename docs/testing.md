@@ -20,18 +20,17 @@ The checklists below cover what unit tests can't: the menu, Settings, and the re
 7. Display: the monitor's model and its inputs are listed, with the Mac's marked "Showing now". Choosing Custom… shows a hex field; the value survives reopening Settings.
 8. Devices: turning off "Switch with desk" disables that device's fields.
 9. Devices: with the keyboard connected, the Keyboard menu selects it and Status shows its name, product ID and "Connected"; turn it off and within a few seconds Status shows "Not connected".
-10. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
-11. A fully successful desk switch makes the menu's status line show "Desk switched to PC".
-12. Launch at login toggles and survives reopening Settings.
-13. Browse Games (⌘B) opens the Games window with the first game selected; the app shows in the Dock and ⌘-Tab until the window closes.
-14. Search ignores case and accents; Show › Installed lists only games the PC reported as installed; each Sort option reorders the list.
-15. A game with achievements shows "X of Y", a progress bar and each achievement with icon, date and rarity; locked hidden ones read "Hidden achievement". A game without achievements has no Achievements section.
-16. With the Steam API key removed, Achievements reads "Add your Steam API key in Settings to see achievements." and About still loads.
-17. Disconnect from the network: games viewed before still show their details; others show "Couldn't load …" lines.
-18. A game not installed on the PC shows Install on PC; clicking it opens Steam's install dialog on the PC and the status reads "Install started on PC — confirm in Steam on the PC." The desk doesn't switch.
+10. Launch at login toggles and survives reopening Settings.
+11. Browse Games (⌘B) opens the Games window with the first game selected; the app shows in the Dock and ⌘-Tab until the window closes.
+12. Search ignores case and accents; Show › Installed lists only games the PC reported as installed; each Sort option reorders the list.
+13. A game with achievements shows "X of Y", a progress bar and each achievement with icon, date and rarity; locked hidden ones read "Hidden achievement". A game without achievements has no Achievements section.
+14. With the Steam API key removed, Achievements reads "Add your Steam API key in Settings to see achievements." and About still loads.
+15. Disconnect from the network: games viewed before still show their details; others show "Couldn't load …" lines.
+16. A game not installed on the PC shows Install on PC; clicking it opens Steam's install dialog on the PC and the status reads "Install started on PC — confirm in Steam on the PC." The desk doesn't switch.
 
 The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not used by the app) log to Console.app under subsystem `com.owenprosser.SteamBar`, category `DeskHardware`.
-19. Quit SteamBar with the Games window open, relaunch, and log in with Launch at login on: the Games window does not open by itself and no Dock icon appears.
+17. Quit SteamBar with the Games window open, relaunch, and log in with Launch at login on: the Games window does not open by itself and no Dock icon appears.
+18. Leave a game's page open in the Games window while playing it on the PC: a new unlock appears within about two minutes, without reloading the page.
 
 ## Hardware
 
@@ -41,5 +40,4 @@ Run on the Mac connected to the shared monitor, with the keyboard and mouse conn
 2. `steambar-cli hid-list`: the keyboard and mouse are listed with their product IDs.
 3. `steambar-cli hid-switch <keyboard productID> <PC channel>`: the keyboard moves to the PC. Press its Mac Easy-Switch key to come back.
 4. Same for the mouse.
-5. In the app's Settings, enter the values from steps 1–4 (the Device menus pick up the product IDs), then "Switch Desk to PC": monitor, keyboard and mouse all move to the PC. macOS asks for Input Monitoring the first time.
-6. Launch a game from the menu with the PC agent running: the desk switches once the game is running.
+5. In the app's Settings, enter the values from steps 1–4 (the Device menus pick up the product IDs), then launch a game from the menu: once it is running, monitor, keyboard and mouse all move to the PC. macOS asks for Input Monitoring the first time.

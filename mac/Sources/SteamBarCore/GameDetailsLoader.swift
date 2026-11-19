@@ -14,7 +14,8 @@ public struct GameDetails: Sendable {
 /// without requests (and while offline) once it has been viewed. When the cache grows past
 /// `sizeLimit`, the games viewed least recently are removed.
 public actor GameDetailsLoader {
-    public static let playerMaxAge: TimeInterval = 86_400
+    /// Unlocks change as you play; Steam reports them within a minute or so.
+    public static let playerMaxAge: TimeInterval = 120
     public static let staticMaxAge: TimeInterval = 604_800
     /// How often to ask Steam whether a game's artwork has changed.
     public static let artworkLookupMaxAge: TimeInterval = 86_400

@@ -78,14 +78,17 @@ struct GameDetailView: View {
         }
         .navigationTitle(game.name)
         .task(id: game.appID) {
-            guard details == nil else { return }
             // Debounce so arrowing through the list doesn't fire a load per row.
             try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            let loaded = await model.details(for: game)
-            guard !Task.isCancelled else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                details = loaded
+            // A game shown before is already on screen; this brings it up to date, then keeps
+            // checking for new unlocks while the page is open, as they come in during play.
+            while !Task.isCancelled {
+                let loaded = await model.details(for: game)
+                guard !Task.isCancelled else { return }
+                withAnimation(details == nil && !reduceMotion ? .easeOut(duration: 0.2) : nil) {
+                    details = loaded
+                }
+                try? await Task.sleep(for: Self.recheckInterval)
             }
         }
     }
@@ -208,6 +211,9 @@ struct GameDetailView: View {
             }
         }
     }
+
+    /// Matches how long unlocks are cached, so each recheck asks Steam once.
+    private static let recheckInterval: Duration = .seconds(GameDetailsLoader.playerMaxAge)
 
     /// Shape of a typical store entry, drawn redacted while the real one loads.
     private static let placeholderStore = StoreDetails(

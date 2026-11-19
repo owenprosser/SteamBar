@@ -30,14 +30,6 @@ struct MenuContent: View {
 
         Divider()
         Text(model.status)
-        Button("Switch Desk to PC") {
-            Task { await model.switchDeskToPC() }
-        }
-        .disabled(model.isBusy)
-        Button("Refresh") {
-            Task { await model.refresh() }
-        }
-        .keyboardShortcut("r")
 
         Divider()
         Button("Browse Games") {

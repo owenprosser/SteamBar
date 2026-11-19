@@ -174,16 +174,6 @@ public final class AppModel {
         }
     }
 
-    public func switchDeskToPC() async {
-        let display = environment.display
-        let hosts = environment.hosts
-        let target = settings.target(for: .pc)
-        let failures = await Task.detached {
-            DeskController.switchDesk(display: display, hosts: hosts, to: target)
-        }.value
-        report(failures, success: "Desk switched to PC")
-    }
-
     /// Settings › PC › Connect: checks the agent and stores its MAC address for Wake-on-LAN.
     public func connect() async -> String {
         guard let agent = agent(for: settings) else { return "Enter the PC host and generate a token first." }

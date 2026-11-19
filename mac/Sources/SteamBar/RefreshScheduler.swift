@@ -1,7 +1,8 @@
 import AppKit
 import SteamBarCore
 
-/// Refreshes the model when the menu opens, after wake, and every 5 minutes.
+/// Refreshes the model when the menu opens, after wake, and every minute (the PC's game list and one
+/// Steam Web API call), so there's no need for a manual Refresh.
 @MainActor
 final class RefreshScheduler {
     private let model: AppModel
@@ -21,7 +22,7 @@ final class RefreshScheduler {
             NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didWakeNotification, object: nil, queue: .main, using: refresh),
         ]
-        timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
             Task { @MainActor in await model.refresh() }
         }
     }

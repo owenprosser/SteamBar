@@ -50,7 +50,20 @@ struct GameDetailsLoaderTests {
         #expect(again.artwork == Data([0x0A]))
     }
 
-    @Test func playerProgressExpiresAfterADayStaticDataAfterAWeek() async throws {
+    @Test func playerProgressExpiresAfterTwoMinutes() async throws {
+        let directory = makeTemporaryDirectory()
+        let http = steamHTTP()
+        _ = await GameDetailsLoader(directory: directory, http: http).details(appID: 1145350, steam: steamAPI(http))
+        let before = http.requests.count
+
+        let later = GameDetailsLoader(directory: directory, http: http, now: { Date().addingTimeInterval(180) })
+        _ = await later.details(appID: 1145350, steam: steamAPI(http))
+
+        let refetched = http.requests[before...].compactMap { $0.url?.path }
+        #expect(refetched == ["/ISteamUserStats/GetPlayerAchievements/v1"])
+    }
+
+    @Test func artworkLookupExpiresAfterADayStaticDataAfterAWeek() async throws {
         let directory = makeTemporaryDirectory()
         let http = steamHTTP()
         _ = await GameDetailsLoader(directory: directory, http: http).details(appID: 1145350, steam: steamAPI(http))

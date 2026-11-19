@@ -29,7 +29,6 @@ Only standard SwiftUI/AppKit controls; no custom visual design.
   - Empty state: disabled "No games — check Settings" item.
   - Divider.
   - Status line, e.g. "PC: Online", "PC: Offline", "Launching Hades II…", "Launch failed: …".
-  - "Switch Desk to PC", "Refresh".
   - Divider.
   - "Settings…" (⌘,), "Quit SteamBar" (⌘Q).
 - Game icons: Steam CDN icon (`img_icon_url` from the Web API) or the agent's `/games/{appId}/icon`; cached in `~/Library/Caches/SteamBar/icons/` so they show while the PC is off.
@@ -101,7 +100,6 @@ Games started directly on the PC never trigger a switch-back. The launched-from-
 
 ## Manual switching
 
-- Mac menu: "Switch Desk to PC" (performed by the Mac).
 - Agent tray: "Switch Desk to Mac" (performed by the agent).
 
 ## Error handling
