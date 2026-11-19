@@ -88,11 +88,15 @@ final class FakeAgent: AgentAPI, @unchecked Sendable {
     private let gameList: [Game]
     let statusError: (any Error)?
     let launchError: (any Error)?
+    let installed = Locked<[Int]>([])
+    let installError: (any Error)?
 
     init(statuses: [AgentStatus?], games: [Game] = [], statusError: (any Error)? = nil,
-         launchError: (any Error)? = nil) {
+         launchError: (any Error)? = nil,
+         installError: (any Error)? = nil) {
         self.statusError = statusError
         self.launchError = launchError
+        self.installError = installError
         precondition(!statuses.isEmpty)
         script = Locked(statuses)
         gameList = games
@@ -110,6 +114,11 @@ final class FakeAgent: AgentAPI, @unchecked Sendable {
     func launch(appID: Int) async throws {
         if let launchError { throw launchError }
         launched.withValue { $0.append(appID) }
+    }
+
+    func install(appID: Int) async throws {
+        if let installError { throw installError }
+        installed.withValue { $0.append(appID) }
     }
 
     func icon(appID: Int) async throws -> Data { throw URLError(.fileDoesNotExist) }

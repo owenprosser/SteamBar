@@ -28,6 +28,7 @@ public protocol AgentAPI: Sendable {
     func status() async throws -> AgentStatus
     func games() async throws -> [Game]
     func launch(appID: Int) async throws
+    func install(appID: Int) async throws
     func icon(appID: Int) async throws -> Data
 }
 
@@ -57,7 +58,12 @@ public struct AgentClient: AgentAPI {
     }
 
     public func launch(appID: Int) async throws {
-        _ = try await send(path: "launch", method: "POST", body: JSONEncoder().encode(LaunchRequest(appId: appID)))
+        _ = try await send(path: "launch", method: "POST", body: JSONEncoder().encode(AppRequest(appId: appID)))
+    }
+
+    /// Opens Steam's install dialog on the PC. An agent older than this endpoint answers 404.
+    public func install(appID: Int) async throws {
+        _ = try await send(path: "install", method: "POST", body: JSONEncoder().encode(AppRequest(appId: appID)))
     }
 
     public func icon(appID: Int) async throws -> Data {
@@ -82,13 +88,19 @@ private struct AgentGame: Decodable {
     let appId: Int
     let name: String
     let lastPlayed: Int?
+    /// Absent from agents older than the browser; every game they list is installed.
+    let installed: Bool?
+    let sizeOnDisk: Int64?
+    let updatePending: Bool?
 
     var game: Game {
         let played = lastPlayed.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
-        return Game(appID: appId, name: name, lastPlayed: played, iconURL: nil)
+        let install = InstallState(
+            installed: installed ?? true, sizeOnDisk: sizeOnDisk, updatePending: updatePending ?? false)
+        return Game(appID: appId, name: name, lastPlayed: played, iconURL: nil, install: install)
     }
 }
 
-private struct LaunchRequest: Encodable {
+private struct AppRequest: Encodable {
     let appId: Int
 }

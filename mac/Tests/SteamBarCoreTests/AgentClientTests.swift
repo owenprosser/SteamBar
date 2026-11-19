@@ -53,8 +53,9 @@ struct AgentClientTests {
         let games = try await client.games()
 
         #expect(games == [
-            Game(appID: 1, name: "A", lastPlayed: Date(timeIntervalSince1970: 1763380000), iconURL: nil),
-            Game(appID: 2, name: "B", lastPlayed: nil, iconURL: nil),
+            Game(appID: 1, name: "A", lastPlayed: Date(timeIntervalSince1970: 1763380000), iconURL: nil,
+                 install: InstallState(installed: true)),
+            Game(appID: 2, name: "B", lastPlayed: nil, iconURL: nil, install: InstallState(installed: true)),
         ])
         #expect(http.requests.first?.url?.path == "/games")
     }
@@ -84,5 +85,41 @@ struct AgentClientTests {
         let http = FakeHTTPClient { _ in (401, Data()) }
         let client = try #require(AgentClient(host: "pc", port: 47830, token: "wrong", http: http))
         await #expect(throws: SteamBarError.httpStatus(401)) { try await client.status() }
+    }
+
+    @Test func gamesDecodeInstallState() async throws {
+        let json = #"""
+            [{"appId":1,"name":"A","lastPlayed":0,"installed":true,"sizeOnDisk":1024,"updatePending":true},
+             {"appId":2,"name":"B","lastPlayed":0,"installed":false,"updatePending":false},
+             {"appId":3,"name":"C","lastPlayed":0}]
+            """#
+        let client = try #require(AgentClient(
+            host: "pc", port: 47830, token: "t", http: FakeHTTPClient { _ in (200, Data(json.utf8)) }))
+
+        let games = try await client.games()
+
+        #expect(games.map(\.install) == [
+            InstallState(installed: true, sizeOnDisk: 1024, updatePending: true),
+            InstallState(installed: false),
+            InstallState(installed: true), // older agent: listed means installed
+        ])
+    }
+
+    @Test func installPostsAppID() async throws {
+        let http = FakeHTTPClient { _ in (202, Data()) }
+        let client = try #require(AgentClient(host: "pc", port: 47830, token: "t", http: http))
+
+        try await client.install(appID: 1086940)
+
+        let request = try #require(http.requests.first)
+        #expect(request.url?.absoluteString == "http://pc:47830/install")
+        #expect(request.httpMethod == "POST")
+        #expect(request.httpBody == Data(#"{"appId":1086940}"#.utf8))
+    }
+
+    @Test func installOnOldAgentThrows404() async throws {
+        let client = try #require(AgentClient(
+            host: "pc", port: 47830, token: "t", http: FakeHTTPClient { _ in (404, Data()) }))
+        await #expect(throws: SteamBarError.httpStatus(404)) { try await client.install(appID: 1) }
     }
 }

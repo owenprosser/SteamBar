@@ -48,6 +48,16 @@ struct GameCacheTests {
         #expect(cache.load() == games)
     }
 
+    @Test func decodesCacheWrittenBeforePlaytimeAndInstallState() throws {
+        let file = makeTemporaryDirectory().appending(path: "games.json")
+        try Data(#"[{"appID":1,"name":"A","lastPlayed":700000000}]"#.utf8).write(to: file)
+
+        let games = GameCache(fileURL: file).load()
+
+        #expect(games == [Game(appID: 1, name: "A", lastPlayed: Date(timeIntervalSinceReferenceDate: 700000000),
+                               iconURL: nil)])
+    }
+
     @Test func missingFileLoadsEmpty() {
         #expect(GameCache(fileURL: makeTemporaryDirectory().appending(path: "none.json")).load().isEmpty)
     }

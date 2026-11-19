@@ -38,6 +38,8 @@ private struct OwnedGamesResponse: Decodable {
         let name: String
         let img_icon_url: String?
         let rtime_last_played: Int?
+        let playtime_forever: Int?
+        let playtime_2weeks: Int?
 
         var game: Game {
             let iconURL = img_icon_url.flatMap { hash in
@@ -45,7 +47,10 @@ private struct OwnedGamesResponse: Decodable {
                     "https://media.steampowered.com/steamcommunity/public/images/apps/\(appid)/\(hash).jpg")
             }
             let lastPlayed = rtime_last_played.flatMap { $0 > 0 ? Date(timeIntervalSince1970: TimeInterval($0)) : nil }
-            return Game(appID: appid, name: name, lastPlayed: lastPlayed, iconURL: iconURL)
+            // Steam omits playtime_2weeks when it is zero.
+            return Game(appID: appid, name: name, lastPlayed: lastPlayed, iconURL: iconURL,
+                        playtimeTotal: playtime_forever,
+                        playtimeRecent: playtime_2weeks ?? (playtime_forever == nil ? nil : 0))
         }
     }
 
