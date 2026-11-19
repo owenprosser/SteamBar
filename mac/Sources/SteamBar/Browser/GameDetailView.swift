@@ -31,14 +31,16 @@ struct GameDetailView: View {
             }
         }
         .clipped()
+        .focusedSceneValue(\.storePageBack, showsStore ? closeStore : nil)
         .toolbar {
             if showsStore {
                 ToolbarItem(placement: .navigation) {
                     Button(action: closeStore) {
                         Label("Back", systemImage: "chevron.backward")
                     }
+                    // Escape here; ⌘[ is Go › Back in the menu bar.
                     .keyboardShortcut(.cancelAction)
-                    .help("Back to \(game.name)")
+                    .help("Back to \(game.name) (⌘[)")
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {

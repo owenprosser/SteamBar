@@ -14,7 +14,7 @@ Pick a Steam game from the menu and SteamBar wakes the PC, starts the game, then
 
 ## Game browser
 
-Browse Games… (⌘B) opens your whole Steam library in a window. Search and sort the list, then pick a game to see its playtime, your latest achievements and its store details. Play it from there, or install it on the PC if it isn't there yet.
+Browse Games (⌘B) opens your whole Steam library in a window. Search and sort the list, then pick a game to see its playtime, your latest achievements and its store details. Play it from there, or install it on the PC if it isn't there yet.
 
 <p align="center">
   <img src="assets/game-browser.webp" width="800" alt="The Games window: a searchable list of Steam games on the left, and Red Dead Redemption 2 on the right with its artwork, Play and View in Steam Store buttons, playtime stats and achievements">

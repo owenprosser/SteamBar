@@ -16,8 +16,8 @@ struct SteamSettingsTab: View {
                     .onChange(of: apiKey) { _, newValue in model.setSecret(newValue, for: .steamAPIKey) }
                 TextField("SteamID64", text: $steamID, prompt: Text("76561198…"))
                 HStack {
-                    Button("Get API Key…") { openURL(URL(string: "https://steamcommunity.com/dev/apikey")!) }
-                    Button("Find My SteamID…") { openURL(URL(string: "https://store.steampowered.com/account/")!) }
+                    Button("Get API Key") { openURL(URL(string: "https://steamcommunity.com/dev/apikey")!) }
+                    Button("Find My SteamID") { openURL(URL(string: "https://store.steampowered.com/account/")!) }
                 }
             } footer: {
                 Text("For the API key, any domain name works (e.g. localhost). Your SteamID64 is shown on your Steam account page.")

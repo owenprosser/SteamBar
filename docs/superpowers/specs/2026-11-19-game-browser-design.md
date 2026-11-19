@@ -13,7 +13,7 @@ A window for browsing the whole Steam library: a searchable list of every owned 
 Standard SwiftUI/AppKit controls only, as in the main spec.
 
 - `Window("Games", id: "browser")` scene with a `NavigationSplitView`.
-- Opened from a new "Browse Games…" menu item (⌘B), above "Settings…". While the window is open the app shows in the Dock and ⌘-Tab (`NSApp.setActivationPolicy(.regular)`); when it closes the app returns to `.accessory`.
+- Opened from a new "Browse Games" menu item (⌘B), above "Settings…". While the window is open the app shows in the Dock and ⌘-Tab (`NSApp.setActivationPolicy(.regular)`); when it closes the app returns to `.accessory`.
 
 ### Sidebar
 
@@ -73,7 +73,7 @@ A Steam Web API key and SteamID64 are required for playtime and achievements; wi
 ### SteamBar (app)
 
 - `GameBrowserView` (split view), `GameListRow`, `GameDetailView` with one view per section.
-- `MenuContent` — "Browse Games…" item using `openWindow(id: "browser")`.
+- `MenuContent` — "Browse Games" item using `openWindow(id: "browser")`.
 - Activation policy switch on window appear/disappear.
 
 ### Windows agent

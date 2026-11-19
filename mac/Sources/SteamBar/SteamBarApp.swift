@@ -24,6 +24,7 @@ struct SteamBarApp: App {
             GameBrowserView(model: model)
         }
         .defaultSize(width: 980, height: 640)
+        .commands { GoCommands() }
         .openOnlyOnRequest()
 
         Settings {

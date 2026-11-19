@@ -15,7 +15,7 @@ The checklists below cover what unit tests can't: the menu, Settings, and the re
 2. Quit, disconnect from the network, relaunch: the same games and icons still show.
 3. With no PC set up, the status line reads "PC: Not set up"; choosing a game shows "Launch failed: …" and a notification.
 4. With a host and token but no agent running: status reads "PC: Offline"; Connect reports "Couldn't connect: …".
-5. Steam tab: Get API Key… and Find My SteamID… open the right pages in the browser.
+5. Steam tab: Get API Key and Find My SteamID open the right pages in the browser.
 6. Generate twice: the second time asks for confirmation. Copy puts the token on the clipboard.
 7. Display: the monitor's model and its inputs are listed, with the Mac's marked "Showing now". Choosing Custom… shows a hex field; the value survives reopening Settings.
 8. Devices: turning off "Switch with desk" disables that device's fields.
@@ -23,7 +23,7 @@ The checklists below cover what unit tests can't: the menu, Settings, and the re
 10. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
 11. A fully successful desk switch makes the menu's status line show "Desk switched to PC".
 12. Launch at login toggles and survives reopening Settings.
-13. Browse Games… (⌘B) opens the Games window with the first game selected; the app shows in the Dock and ⌘-Tab until the window closes.
+13. Browse Games (⌘B) opens the Games window with the first game selected; the app shows in the Dock and ⌘-Tab until the window closes.
 14. Search ignores case and accents; Show › Installed lists only games the PC reported as installed; each Sort option reorders the list.
 15. A game with achievements shows "X of Y", a progress bar and each achievement with icon, date and rarity; locked hidden ones read "Hidden achievement". A game without achievements has no Achievements section.
 16. With the Steam API key removed, Achievements reads "Add your Steam API key in Settings to see achievements." and About still loads.
