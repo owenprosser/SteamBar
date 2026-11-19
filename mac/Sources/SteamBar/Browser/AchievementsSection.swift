@@ -52,7 +52,9 @@ struct AchievementsSection: View {
                 KindPicker(kind: kind)
                 AchievementList(model: model, appID: appID, achievements: Array(all.prefix(AchievementSummary.previewCount)),
                                 kind: kind.wrappedValue)
-                if all.count > AchievementSummary.previewCount {
+                // Depends on the total, not the chosen kind: the popover is anchored to this button
+                // and closes if the button goes away when its switch changes kind.
+                if summary.achievements.count > AchievementSummary.previewCount {
                     Button("Show All") { showsAll = true }
                         .popover(isPresented: $showsAll, arrowEdge: .trailing) {
                             AllAchievements(model: model, appID: appID, summary: summary, kind: kind)
