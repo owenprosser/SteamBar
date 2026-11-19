@@ -5,11 +5,13 @@ import SwiftUI
 enum BrowserTextStyle {
     /// The game's name.
     case title
-    /// Section headings: Stats, Achievements, About.
+    /// Section headings: Achievements, About.
     case sectionTitle
-    /// A stat's number, e.g. "12.4 h".
+    /// What a stat is, above its value: small, grey, capitals.
+    case statLabel
+    /// A stat's value, e.g. "12.4 h".
     case statValue
-    /// What a stat is, under its number; also field labels such as Developer.
+    /// Field labels such as Developer, and a stat's detail line.
     case label
     /// An achievement's name.
     case itemTitle
@@ -22,6 +24,7 @@ enum BrowserTextStyle {
         switch self {
         case .title: .largeTitle.weight(.bold)
         case .sectionTitle: .title3.weight(.semibold)
+        case .statLabel: .caption.weight(.medium)
         case .statValue: .title2.weight(.semibold).monospacedDigit()
         case .label: .subheadline
         case .itemTitle: .body.weight(.medium)
@@ -33,13 +36,15 @@ enum BrowserTextStyle {
     var color: HierarchicalShapeStyle {
         switch self {
         case .title, .sectionTitle, .statValue, .itemTitle, .body: .primary
-        case .label, .detail: .secondary
+        case .statLabel, .label, .detail: .secondary
         }
     }
 }
 
 extension View {
     func textStyle(_ style: BrowserTextStyle) -> some View {
-        font(style.font).foregroundStyle(style.color)
+        font(style.font)
+            .foregroundStyle(style.color)
+            .textCase(style == .statLabel ? .uppercase : nil)
     }
 }

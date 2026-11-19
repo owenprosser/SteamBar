@@ -141,30 +141,36 @@ struct GameDetailView: View {
         "artwork-\(game.appID)-\(details?.artwork?.count ?? 0)"
     }
 
+    /// One row of columns with thin dividers and no heading, like the strip under an app's header in
+    /// the Mac App Store: a small label, the value, and a detail line where there's something to add.
     private var stats: some View {
-        GroupBox {
-            HStack(alignment: .top, spacing: 16) {
-                stat(GameFormat.playtime(minutes: game.playtimeTotal) ?? "—", "Total playtime")
-                stat(GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—", "Last two weeks")
-                stat(GameFormat.lastPlayed(game.lastPlayed), "Last played")
-                stat(GameFormat.installSummary(game.install),
-                     ["On the PC", GameFormat.installDetail(game.install)].compactMap { $0 }.joined(separator: " · "))
-            }
-            .padding(4)
-        } label: {
-            Text("Stats").textStyle(.sectionTitle)
+        HStack(alignment: .top, spacing: 0) {
+            stat("Total playtime", GameFormat.playtime(minutes: game.playtimeTotal) ?? "—")
+            Divider()
+            stat("Last two weeks", GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—")
+            Divider()
+            stat("Last played", GameFormat.lastPlayed(game.lastPlayed))
+            Divider()
+            stat("On the PC", GameFormat.installSummary(game.install), detail: GameFormat.installDetail(game.install))
         }
+        // Dividers take the height of the tallest column rather than the whole pane.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func stat(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+    private func stat(_ label: String, _ value: String, detail: String? = nil) -> some View {
+        VStack(spacing: 4) {
+            Text(label).textStyle(.statLabel)
             Text(value)
                 .textStyle(.statValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text(label).textStyle(.label)
+            if let detail {
+                Text(detail).textStyle(.label)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 
     private var about: some View {
