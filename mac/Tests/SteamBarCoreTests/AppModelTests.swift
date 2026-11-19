@@ -317,4 +317,35 @@ struct AppModelTests {
         try fixture.configureSteam()
         #expect(await fixture.model().testSteam() == "Found 1 game.")
     }
+
+    @Test func loadedDetailsAreKeptForTheSession() async throws {
+        let fixture = Fixture()
+        try fixture.configureSteam()
+        let http = FakeHTTPClient { request in
+            switch request.url?.path ?? "" {
+            case let path where path.contains("GetPlayerAchievements"):
+                (400, Data(#"{"playerstats":{"error":"Requested app has no stats","success":false}}"#.utf8))
+            case "/api/appdetails": (200, Data(appDetailsJSON.utf8))
+            default: (404, Data())
+            }
+        }
+        let model = fixture.model(http: http)
+        let game = Game(appID: 1145350, name: "Hades II", lastPlayed: nil, iconURL: nil)
+        #expect(model.cachedDetails(for: game) == nil)
+
+        _ = await model.details(for: game)
+
+        let cached = try #require(model.cachedDetails(for: game))
+        #expect(try cached.store.get()?.developers == ["Supergiant Games"])
+    }
+
+    @Test func failedDetailsAreNotKept() async throws {
+        let fixture = Fixture()
+        let model = fixture.model(http: FakeHTTPClient { _ in throw URLError(.notConnectedToInternet) })
+        let game = Game(appID: 1, name: "A", lastPlayed: nil, iconURL: nil)
+
+        _ = await model.details(for: game)
+
+        #expect(model.cachedDetails(for: game) == nil)
+    }
 }

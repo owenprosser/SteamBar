@@ -38,6 +38,10 @@ public struct AchievementSummary: Codable, Sendable, Hashable {
 
     public var unlockedCount: Int { achievements.count(where: \.isUnlocked) }
 
+    /// What the browser shows before "Show All": the most recent unlocks, or with none unlocked,
+    /// the most commonly earned locked ones.
+    public var preview: [Achievement] { Array(achievements.prefix(5)) }
+
     public init(achievements: [Achievement]) {
         self.achievements = achievements.sorted(by: Self.displayOrder)
     }

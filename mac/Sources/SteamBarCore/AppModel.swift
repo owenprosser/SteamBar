@@ -52,6 +52,7 @@ public final class AppModel {
 
     @ObservationIgnored private let environment: AppEnvironment
     @ObservationIgnored private let detailsLoader: GameDetailsLoader
+    @ObservationIgnored private var loadedDetails: [Int: GameDetails] = [:]
     @ObservationIgnored private var isRefreshing = false
     /// Whether the last refresh reached the agent, so icon lookups only fall back to it while it's up.
     @ObservationIgnored private var agentIsOnline = false
@@ -223,7 +224,17 @@ public final class AppModel {
 
     /// The browser's detail pane data for one game.
     public func details(for game: Game) async -> GameDetails {
-        await detailsLoader.details(appID: game.appID, steam: steam(for: settings))
+        let details = await detailsLoader.details(appID: game.appID, steam: steam(for: settings))
+        // Keep only complete results, so a failed section is retried next time the game is selected.
+        if case .success = details.achievements, case .success = details.store {
+            loadedDetails[game.appID] = details
+        }
+        return details
+    }
+
+    /// Details already loaded this session, so a game shown before appears without a reload.
+    public func cachedDetails(for game: Game) -> GameDetails? {
+        loadedDetails[game.appID]
     }
 
     public func achievementIcon(_ url: URL, appID: Int) async -> Data? {
