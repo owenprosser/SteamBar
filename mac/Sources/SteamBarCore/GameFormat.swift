@@ -1,49 +1,40 @@
 import Foundation
 
+/// A stat's large value and the line under it ("17.8" over "Hours"), as in the Mac App Store.
+public struct StatText: Equatable, Sendable {
+    public let value: String
+    public let detail: String
+
+    public init(value: String, detail: String) {
+        self.value = value
+        self.detail = detail
+    }
+}
+
 /// Text shown in the game browser.
 public enum GameFormat {
-    /// "45 min", "12.4 h", "Never played"; nil when unknown.
-    public static func playtime(minutes: Int?) -> String? {
-        guard let minutes else { return nil }
-        if minutes == 0 { return "Never played" }
-        if minutes < 60 { return "\(minutes) min" }
-        return String(format: "%.1f h", Double(minutes) / 60)
+
+    /// Playtime for the stats strip: the number, with its unit underneath.
+    public static func playtimeStat(minutes: Int?) -> StatText {
+        guard let minutes else { return StatText(value: "—", detail: "") }
+        if minutes == 0 { return StatText(value: "0", detail: "Hours") }
+        if minutes < 60 { return StatText(value: "\(minutes)", detail: minutes == 1 ? "Minute" : "Minutes") }
+        return StatText(value: String(format: "%.1f", Double(minutes) / 60), detail: "Hours")
     }
 
-    /// The "last two weeks" figure: "None" for zero, nil when unknown.
-    public static func recentPlaytime(minutes: Int?) -> String? {
-        guard let minutes else { return nil }
-        return minutes == 0 ? "None" : playtime(minutes: minutes)
+    /// Day and month, with the year underneath.
+    public static func lastPlayedStat(_ date: Date?) -> StatText {
+        guard let date else { return StatText(value: "Never", detail: "") }
+        return StatText(value: date.formatted(.dateTime.day().month(.abbreviated)), detail: date.formatted(.dateTime.year()))
     }
 
-    /// The list row's second line, e.g. "Installed · 12.4 h".
-    public static func subtitle(for game: Game) -> String {
-        [game.install.map { $0.installed ? "Installed" : "Not installed" }, playtime(minutes: game.playtimeTotal)]
-            .compactMap { $0 }
-            .joined(separator: " · ")
-    }
-
-    public static func installState(_ install: InstallState?) -> String {
-        [installSummary(install), installDetail(install)].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// "Installed", "Not installed" or "Unknown".
-    public static func installSummary(_ install: InstallState?) -> String {
-        guard let install else { return "Unknown" }
-        return install.installed ? "Installed" : "Not installed"
-    }
-
-    /// Size on disk and "Update pending" for an installed game; nil when there's nothing to add.
-    public static func installDetail(_ install: InstallState?) -> String? {
-        guard let install, install.installed else { return nil }
-        var parts: [String] = []
-        if let size = install.sizeOnDisk { parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
-        if install.updatePending { parts.append("Update pending") }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-
-    public static func lastPlayed(_ date: Date?) -> String {
-        date?.formatted(date: .abbreviated, time: .omitted) ?? "Never"
+    /// Install state, with the size on disk underneath, or Update Pending when Steam has one queued.
+    public static func installStat(_ install: InstallState?) -> StatText {
+        guard let install else { return StatText(value: "Unknown", detail: "") }
+        guard install.installed else { return StatText(value: "Not Installed", detail: "") }
+        if install.updatePending { return StatText(value: "Installed", detail: "Update Pending") }
+        let size = install.sizeOnDisk.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) }
+        return StatText(value: "Installed", detail: size ?? "")
     }
 
     /// Unlock date (when Steam recorded one) and global rarity.

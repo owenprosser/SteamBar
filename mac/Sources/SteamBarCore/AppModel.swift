@@ -46,6 +46,9 @@ public final class AppModel {
     public private(set) var games: [Game]
     /// The menu's recently played games.
     public var menuGames: [Game] { GameMerger.recent(from: games) }
+
+    /// Whether a PC host and agent token are set, so Play and Install on PC can reach the agent.
+    public var isPCConfigured: Bool { agent(for: settings) != nil }
     public private(set) var icons: [Int: Data] = [:]
     public private(set) var status = "PC: Unknown"
     public private(set) var isBusy = false

@@ -7,11 +7,15 @@ enum BrowserTextStyle {
     case title
     /// Section headings: Achievements, About.
     case sectionTitle
-    /// What a stat is, above its value: small, grey, capitals.
+    /// What a stat is, above its value: small, capitals, the faintest grey.
     case statLabel
-    /// A stat's value, e.g. "12.4 h".
+    /// A stat's value, e.g. "17.8": large and bold, but grey like the rest of the strip.
     case statValue
-    /// Field labels such as Developer, and a stat's detail line.
+    /// The unit or detail under a stat's value, e.g. "Hours".
+    case statDetail
+    /// A field's name above its value in About, e.g. Developer: body size, grey.
+    case infoLabel
+    /// Small grey labels: "3 of 51", an achievement's unlock date and rarity.
     case label
     /// An achievement's name.
     case itemTitle
@@ -24,8 +28,10 @@ enum BrowserTextStyle {
         switch self {
         case .title: .largeTitle.weight(.bold)
         case .sectionTitle: .title3.weight(.semibold)
-        case .statLabel: .caption.weight(.medium)
-        case .statValue: .title2.weight(.semibold).monospacedDigit()
+        case .statLabel: .caption.weight(.semibold)
+        case .statValue: .title2.weight(.bold).monospacedDigit()
+        case .statDetail: .subheadline
+        case .infoLabel: .body
         case .label: .subheadline
         case .itemTitle: .body.weight(.medium)
         case .body: .body
@@ -35,8 +41,9 @@ enum BrowserTextStyle {
 
     var color: HierarchicalShapeStyle {
         switch self {
-        case .title, .sectionTitle, .statValue, .itemTitle, .body: .primary
-        case .statLabel, .label, .detail: .secondary
+        case .title, .sectionTitle, .itemTitle, .body: .primary
+        case .statValue, .statDetail, .infoLabel, .label, .detail: .secondary
+        case .statLabel: .tertiary
         }
     }
 }

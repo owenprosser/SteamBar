@@ -3,39 +3,6 @@ import Testing
 @testable import SteamBarCore
 
 struct GameFormatTests {
-    @Test func playtime() {
-        #expect(GameFormat.playtime(minutes: nil) == nil)
-        #expect(GameFormat.playtime(minutes: 0) == "Never played")
-        #expect(GameFormat.playtime(minutes: 45) == "45 min")
-        #expect(GameFormat.playtime(minutes: 744) == "12.4 h")
-    }
-
-    @Test func recentPlaytime() {
-        #expect(GameFormat.recentPlaytime(minutes: nil) == nil)
-        #expect(GameFormat.recentPlaytime(minutes: 0) == "None")
-        #expect(GameFormat.recentPlaytime(minutes: 45) == "45 min")
-        #expect(GameFormat.recentPlaytime(minutes: 744) == "12.4 h")
-    }
-
-    @Test func subtitle() {
-        var game = Game(appID: 1, name: "A", lastPlayed: nil, iconURL: nil, playtimeTotal: 744)
-        #expect(GameFormat.subtitle(for: game) == "12.4 h")
-        game.install = InstallState(installed: true)
-        #expect(GameFormat.subtitle(for: game) == "Installed · 12.4 h")
-        game.install = .notInstalled
-        game.playtimeTotal = nil
-        #expect(GameFormat.subtitle(for: game) == "Not installed")
-    }
-
-    @Test func installState() {
-        #expect(GameFormat.installState(nil) == "Unknown")
-        #expect(GameFormat.installState(.notInstalled) == "Not installed")
-        #expect(GameFormat.installState(InstallState(installed: true)) == "Installed")
-        let size = ByteCountFormatter.string(fromByteCount: 12_884_901_888, countStyle: .file)
-        #expect(GameFormat.installState(InstallState(installed: true, sizeOnDisk: 12_884_901_888, updatePending: true))
-            == "Installed · \(size) · Update pending")
-    }
-
     @Test func achievementDetail() {
         var achievement = Achievement(
             id: "A", name: "A", description: nil, hidden: false, unlockedAt: nil, iconURL: nil,
@@ -57,21 +24,28 @@ struct GameFormatTests {
         #expect(GameFormat.achievementsError(URLError(.timedOut)) == "Couldn't load achievements.")
     }
 
-    @Test func lastPlayed() {
-        #expect(GameFormat.lastPlayed(nil) == "Never")
-        let date = Date(timeIntervalSince1970: 1763000000)
-        #expect(GameFormat.lastPlayed(date) == date.formatted(date: .abbreviated, time: .omitted))
+    @Test func playtimeStatPutsTheUnitUnderTheNumber() {
+        #expect(GameFormat.playtimeStat(minutes: nil) == StatText(value: "—", detail: ""))
+        #expect(GameFormat.playtimeStat(minutes: 0) == StatText(value: "0", detail: "Hours"))
+        #expect(GameFormat.playtimeStat(minutes: 1) == StatText(value: "1", detail: "Minute"))
+        #expect(GameFormat.playtimeStat(minutes: 45) == StatText(value: "45", detail: "Minutes"))
+        #expect(GameFormat.playtimeStat(minutes: 1068) == StatText(value: "17.8", detail: "Hours"))
     }
 
-    @Test func installSummaryAndDetail() {
-        #expect(GameFormat.installSummary(nil) == "Unknown")
-        #expect(GameFormat.installSummary(.notInstalled) == "Not installed")
-        #expect(GameFormat.installSummary(InstallState(installed: true)) == "Installed")
-        #expect(GameFormat.installDetail(nil) == nil)
-        #expect(GameFormat.installDetail(.notInstalled) == nil)
-        #expect(GameFormat.installDetail(InstallState(installed: true)) == nil)
+    @Test func lastPlayedStatSplitsDayAndYear() {
+        #expect(GameFormat.lastPlayedStat(nil) == StatText(value: "Never", detail: ""))
+        let date = Date(timeIntervalSince1970: 1763510400)
+        #expect(GameFormat.lastPlayedStat(date) == StatText(
+            value: date.formatted(.dateTime.day().month(.abbreviated)), detail: date.formatted(.dateTime.year())))
+    }
+
+    @Test func installStat() {
+        #expect(GameFormat.installStat(nil) == StatText(value: "Unknown", detail: ""))
+        #expect(GameFormat.installStat(.notInstalled) == StatText(value: "Not Installed", detail: ""))
         let size = ByteCountFormatter.string(fromByteCount: 1024, countStyle: .file)
-        #expect(GameFormat.installDetail(InstallState(installed: true, sizeOnDisk: 1024, updatePending: true))
-            == "\(size) · Update pending")
+        #expect(GameFormat.installStat(InstallState(installed: true, sizeOnDisk: 1024))
+            == StatText(value: "Installed", detail: size))
+        #expect(GameFormat.installStat(InstallState(installed: true, sizeOnDisk: 1024, updatePending: true))
+            == StatText(value: "Installed", detail: "Update Pending"))
     }
 }

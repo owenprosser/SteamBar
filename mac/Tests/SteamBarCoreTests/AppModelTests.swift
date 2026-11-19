@@ -180,6 +180,15 @@ struct AppModelTests {
         #expect(fixture.defaults.string(forKey: DefaultsKey.macAddress) == "AA:BB:CC:DD:EE:FF")
     }
 
+    @Test func pcIsConfiguredOnceHostAndTokenAreSet() throws {
+        let fixture = Fixture()
+        #expect(!fixture.model().isPCConfigured)
+
+        try fixture.configureAgent()
+
+        #expect(fixture.model().isPCConfigured)
+    }
+
     @Test func connectNeedsHostAndToken() async {
         #expect(await Fixture().model().connect() == "Enter the PC host and generate a token first.")
     }

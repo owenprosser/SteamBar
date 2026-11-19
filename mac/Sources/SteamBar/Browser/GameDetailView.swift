@@ -30,7 +30,6 @@ struct GameDetailView: View {
                 .zIndex(1)
             }
         }
-        .clipped()
         .focusedSceneValue(\.storePageBack, showsStore ? closeStore : nil)
         .toolbar {
             if showsStore {
@@ -106,14 +105,21 @@ struct GameDetailView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(model.isBusy)
+                .disabled(model.isBusy || !model.isPCConfigured)
                 Button("Store Page") {
                     withAnimation(pageAnimation) { showsStore = true }
                 }
                 .buttonStyle(.bordered)
             }
             .controlSize(.large)
-            Text(model.status).textStyle(.detail)
+            if model.isPCConfigured {
+                Text(model.status).textStyle(.detail)
+            } else {
+                HStack {
+                    Text("Set up your PC to play from here.").textStyle(.detail)
+                    SettingsLink { Text("Open Settings") }
+                }
+            }
         }
     }
 
@@ -141,32 +147,26 @@ struct GameDetailView: View {
         "artwork-\(game.appID)-\(details?.artwork?.count ?? 0)"
     }
 
-    /// One row of columns with thin dividers and no heading, like the strip under an app's header in
-    /// the Mac App Store: a small label, the value, and a detail line where there's something to add.
+    /// One row of evenly spaced columns with no heading, like the strip under an app's header in the
+    /// Mac App Store: a small label, the value, and the unit or detail underneath, all in greys.
     private var stats: some View {
         HStack(alignment: .top, spacing: 0) {
-            stat("Total playtime", GameFormat.playtime(minutes: game.playtimeTotal) ?? "—")
-            Divider()
-            stat("Last two weeks", GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—")
-            Divider()
-            stat("Last played", GameFormat.lastPlayed(game.lastPlayed))
-            Divider()
-            stat("On the PC", GameFormat.installSummary(game.install), detail: GameFormat.installDetail(game.install))
+            stat("Total playtime", GameFormat.playtimeStat(minutes: game.playtimeTotal))
+            stat("Last two weeks", GameFormat.playtimeStat(minutes: game.playtimeRecent))
+            stat("Last played", GameFormat.lastPlayedStat(game.lastPlayed))
+            stat("On the PC", GameFormat.installStat(game.install))
         }
-        // Dividers take the height of the tallest column rather than the whole pane.
-        .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func stat(_ label: String, _ value: String, detail: String? = nil) -> some View {
+    private func stat(_ label: String, _ text: StatText) -> some View {
         VStack(spacing: 4) {
             Text(label).textStyle(.statLabel)
-            Text(value)
+            Text(text.value)
                 .textStyle(.statValue)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            if let detail {
-                Text(detail).textStyle(.label)
-            }
+            // Always three lines, so the columns line up.
+            Text(text.detail.isEmpty ? " " : text.detail).textStyle(.statDetail)
         }
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
@@ -199,21 +199,26 @@ struct GameDetailView: View {
         if !store.shortDescription.isEmpty {
             Text(store.shortDescription).textStyle(.body)
         }
-        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
-            field("Developer", store.developers.joined(separator: ", "))
-            field("Publisher", store.publishers.joined(separator: ", "))
-            field("Released", store.releaseDate ?? "")
-            field("Genres", store.genres.joined(separator: ", "))
-        }
-    }
-
-    @ViewBuilder private func field(_ label: String, _ value: String) -> some View {
-        if !value.isEmpty {
-            GridRow {
-                Text(label).textStyle(.label)
-                Text(value).textStyle(.body)
+        // Two columns of label-over-value, like the Information section in the Mac App Store.
+        let fields = [
+            ("Developer", store.developers.joined(separator: ", ")),
+            ("Publisher", store.publishers.joined(separator: ", ")),
+            ("Released", store.releaseDate ?? ""),
+            ("Genres", store.genres.joined(separator: ", ")),
+        ].filter { !$0.1.isEmpty }
+        LazyVGrid(
+            columns: [GridItem(.flexible(), alignment: .topLeading), GridItem(.flexible(), alignment: .topLeading)],
+            alignment: .leading, spacing: 20
+        ) {
+            ForEach(fields, id: \.0) { label, value in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).textStyle(.infoLabel)
+                    Text(value).textStyle(.body)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
+        .padding(.top, 8)
     }
 
     /// Matches how long unlocks are cached, so each recheck asks Steam once.
