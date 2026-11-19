@@ -29,7 +29,9 @@ struct GameDetailView: View {
         .navigationTitle(game.name)
         .task(id: game.appID) {
             details = nil
-            details = await model.details(for: game)
+            let loaded = await model.details(for: game)
+            guard !Task.isCancelled else { return }
+            details = loaded
         }
     }
 

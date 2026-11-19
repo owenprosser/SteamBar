@@ -37,6 +37,7 @@ struct GameBrowserView: View {
         } detail: {
             if let game = model.games.first(where: { $0.appID == browser.selection }) {
                 GameDetailView(model: model, game: game)
+                    .id(game.appID)
             } else {
                 ContentUnavailableView("Select a Game", systemImage: "gamecontroller")
             }
@@ -47,6 +48,9 @@ struct GameBrowserView: View {
             NSApp.setActivationPolicy(.regular)
             NSApp.activate()
             if browser.selection == nil { browser.selection = games.first?.appID }
+        }
+        .onChange(of: games.first?.appID) { _, first in
+            if browser.selection == nil { browser.selection = first }
         }
         .onDisappear { NSApp.setActivationPolicy(.accessory) }
     }
