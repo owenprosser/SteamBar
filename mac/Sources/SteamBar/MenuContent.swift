@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuContent: View {
     let model: AppModel
     @Environment(\.openSettings) private var openSettings
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         if model.menuGames.isEmpty {
@@ -39,6 +40,11 @@ struct MenuContent: View {
         .keyboardShortcut("r")
 
         Divider()
+        Button("Browse Games…") {
+            NSApp.activate()
+            openWindow(id: "browser")
+        }
+        .keyboardShortcut("b")
         Button("Settings…") {
             NSApp.activate()
             openSettings()

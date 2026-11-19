@@ -15,11 +15,14 @@ public struct AppEnvironment {
     public var sleep: @Sendable (Duration) async throws -> Void
     /// Shows a user notification (failures only).
     public var notify: @MainActor (String) -> Void
+    /// Where the browser's detail pane caches achievements, store info and artwork.
+    public var detailsDirectory: URL
 
     public init(
         defaults: UserDefaults, secrets: any SecretStore, http: any HTTPClient, gameCache: GameCache,
         iconCache: IconCache, waker: any WakeSending, display: any DisplaySwitching, hosts: any HostSwitching,
-        sleep: @escaping @Sendable (Duration) async throws -> Void, notify: @escaping @MainActor (String) -> Void
+        sleep: @escaping @Sendable (Duration) async throws -> Void, notify: @escaping @MainActor (String) -> Void,
+        detailsDirectory: URL = CacheLocation.directory.appending(path: "details")
     ) {
         self.defaults = defaults
         self.secrets = secrets
@@ -31,6 +34,7 @@ public struct AppEnvironment {
         self.hosts = hosts
         self.sleep = sleep
         self.notify = notify
+        self.detailsDirectory = detailsDirectory
     }
 }
 
@@ -47,6 +51,7 @@ public final class AppModel {
     public private(set) var isBusy = false
 
     @ObservationIgnored private let environment: AppEnvironment
+    @ObservationIgnored private let detailsLoader: GameDetailsLoader
     @ObservationIgnored private var isRefreshing = false
     /// Whether the last refresh reached the agent, so icon lookups only fall back to it while it's up.
     @ObservationIgnored private var agentIsOnline = false
@@ -56,6 +61,7 @@ public final class AppModel {
 
     public init(environment: AppEnvironment) {
         self.environment = environment
+        detailsLoader = GameDetailsLoader(directory: environment.detailsDirectory, http: environment.http)
         games = environment.gameCache.load()
         secrets = Dictionary(uniqueKeysWithValues: SecretAccount.allCases.map {
             ($0, environment.secrets.string(for: $0.rawValue) ?? "")
@@ -213,6 +219,15 @@ public final class AppModel {
         let steamID = settings.steamID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty, !steamID.isEmpty else { return nil }
         return SteamWebAPI(http: environment.http, apiKey: key, steamID: steamID)
+    }
+
+    /// The browser's detail pane data for one game.
+    public func details(for game: Game) async -> GameDetails {
+        await detailsLoader.details(appID: game.appID, steam: steam(for: settings))
+    }
+
+    public func achievementIcon(_ url: URL, appID: Int) async -> Data? {
+        await detailsLoader.achievementIcon(url, appID: appID)
     }
 
     private func report(_ failures: [DeskSwitchFailure], success: String) {

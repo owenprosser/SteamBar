@@ -42,7 +42,8 @@ private struct Fixture {
             iconCache: IconCache(directory: makeTemporaryDirectory(), http: http),
             waker: FakeWaker(), display: display, hosts: hosts,
             sleep: sleep,
-            notify: { message in notifications.withValue { $0.append(message) } }))
+            notify: { message in notifications.withValue { $0.append(message) } },
+            detailsDirectory: makeTemporaryDirectory()))
     }
 
     func configureSteam() throws {

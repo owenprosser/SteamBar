@@ -20,6 +20,11 @@ struct SteamBarApp: App {
         }
         .menuBarExtraStyle(.menu)
 
+        Window("Games", id: "browser") {
+            GameBrowserView(model: model)
+        }
+        .defaultSize(width: 980, height: 640)
+
         Settings {
             SettingsView(model: model)
         }
