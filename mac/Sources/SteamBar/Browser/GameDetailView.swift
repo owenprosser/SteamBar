@@ -24,7 +24,7 @@ struct GameDetailView: View {
             gameDetails
             if showsStore {
                 // Slides in from the trailing edge and leaves the same way.
-                StorePage(url: storeURL)
+                StoreWebView(url: storeURL)
                     .background(.background)
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                 .zIndex(1)
