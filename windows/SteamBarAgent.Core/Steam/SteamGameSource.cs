@@ -1,7 +1,15 @@
+using System.Text.Json.Serialization;
+
 namespace SteamBarAgent.Core.Steam;
 
-/// <summary>One entry of <c>GET /games</c>.</summary>
-public sealed record GameInfo(int AppId, string Name, long LastPlayed, bool Installed);
+/// <summary>One entry of <c>GET /games</c>. <c>sizeOnDisk</c> is omitted when the manifest has none.</summary>
+public sealed record GameInfo(
+    int AppId,
+    string Name,
+    long LastPlayed,
+    bool Installed,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] long? SizeOnDisk = null,
+    bool UpdatePending = false);
 
 /// <summary>The PC's games and their icons, as served by the agent API.</summary>
 public interface IGameSource
@@ -36,7 +44,9 @@ public sealed class SteamGameSource(ISteamRegistry registry) : IGameSource
                 app.AppId,
                 app.Name,
                 Math.Max(lastPlayed.GetValueOrDefault(app.AppId), app.LastPlayed),
-                app.FullyInstalled))
+                app.FullyInstalled,
+                app.SizeOnDisk,
+                app.UpdatePending))
             .OrderByDescending(game => game.LastPlayed)
             .ThenBy(game => game.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();

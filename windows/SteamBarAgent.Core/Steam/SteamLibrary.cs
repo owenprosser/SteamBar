@@ -1,13 +1,17 @@
 namespace SteamBarAgent.Core.Steam;
 
 /// <summary>A game with an <c>appmanifest_&lt;appid&gt;.acf</c> in one of the Steam library folders.</summary>
-public sealed record InstalledApp(int AppId, string Name, bool FullyInstalled, long LastPlayed);
+public sealed record InstalledApp(
+    int AppId, string Name, bool FullyInstalled, long LastPlayed, long? SizeOnDisk = null, bool UpdatePending = false);
 
 /// <summary>Library folders (<c>steamapps/libraryfolders.vdf</c>) and the app manifests inside them.</summary>
 public static class SteamLibrary
 {
     /// <summary>Bit 2 of AppState.StateFlags: the app is fully installed (not downloading or partially installed).</summary>
     private const int FullyInstalledFlag = 4;
+
+    /// <summary>Bit 1 of AppState.StateFlags: Steam has an update to download for the app.</summary>
+    private const int UpdateRequiredFlag = 2;
 
     /// <summary>
     /// Library paths listed in a parsed libraryfolders.vdf. Handles the current layout
@@ -68,7 +72,10 @@ public static class SteamLibrary
         }
         var flags = state.GetLong("StateFlags");
         var fullyInstalled = flags is null || (flags.Value & FullyInstalledFlag) != 0;
-        return new InstalledApp((int)appId.Value, name, fullyInstalled, state.GetLong("LastPlayed") ?? 0);
+        var updatePending = flags is not null && (flags.Value & UpdateRequiredFlag) != 0;
+        return new InstalledApp(
+            (int)appId.Value, name, fullyInstalled, state.GetLong("LastPlayed") ?? 0,
+            state.GetLong("SizeOnDisk"), updatePending);
     }
 
     /// <summary>Every readable appmanifest in the given libraries; first occurrence of an app ID wins.</summary>

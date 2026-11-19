@@ -87,10 +87,10 @@ public class SteamGameSourceTests
 
         Assert.Equal(
             [
-                new GameInfo(1145350, "Hades II", 1763380000, true),    // localconfig newer than manifest
-                new GameInfo(570, "Dota 2", 1700000000, true),          // manifest newer than localconfig
-                new GameInfo(1086940, "Baldur's Gate 3", 0, false),     // still downloading
-                new GameInfo(228980, "Steamworks Common Redistributables", 0, true),
+                new GameInfo(1145350, "Hades II", 1763380000, true, 12884901888, false),    // localconfig newer than manifest
+                new GameInfo(570, "Dota 2", 1700000000, true, 12884901888, false),          // manifest newer than localconfig
+                new GameInfo(1086940, "Baldur's Gate 3", 0, false, 12884901888, true),      // still downloading
+                new GameInfo(228980, "Steamworks Common Redistributables", 0, true, 12884901888, false),
             ],
             games);
     }

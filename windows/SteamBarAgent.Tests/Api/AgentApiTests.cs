@@ -42,7 +42,7 @@ public sealed class AgentApiTests : IAsyncLifetime
                 ? throw GamesFailure
                 :
                 [
-                    new GameInfo(1145350, "Hades II", 1763380000, true),
+                    new GameInfo(1145350, "Hades II", 1763380000, true, 12884901888, true),
                     new GameInfo(228980, "Steamworks Common Redistributables", 0, true),
                 ];
 
@@ -129,7 +129,7 @@ public sealed class AgentApiTests : IAsyncLifetime
         var body = await _client.GetStringAsync("/games");
 
         Assert.Equal(
-            """[{"appId":1145350,"name":"Hades II","lastPlayed":1763380000,"installed":true},{"appId":228980,"name":"Steamworks Common Redistributables","lastPlayed":0,"installed":true}]""",
+            """[{"appId":1145350,"name":"Hades II","lastPlayed":1763380000,"installed":true,"sizeOnDisk":12884901888,"updatePending":true},{"appId":228980,"name":"Steamworks Common Redistributables","lastPlayed":0,"installed":true,"updatePending":false}]""",
             body);
     }
 

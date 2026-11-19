@@ -28,11 +28,23 @@ public class SteamLibraryTests
     public void ParsesManifestFixtures()
     {
         Assert.Equal(
-            new InstalledApp(1145350, "Hades II", FullyInstalled: true, LastPlayed: 1763300000),
+            new InstalledApp(1145350, "Hades II", FullyInstalled: true, LastPlayed: 1763300000,
+                SizeOnDisk: 12884901888, UpdatePending: false),
             SteamLibrary.ParseManifest(Vdf.ParseFile(Fixtures.PathOf("appmanifest_1145350.acf"))));
         Assert.Equal(
-            new InstalledApp(1086940, "Baldur's Gate 3", FullyInstalled: false, LastPlayed: 0),
+            new InstalledApp(1086940, "Baldur's Gate 3", FullyInstalled: false, LastPlayed: 0,
+                SizeOnDisk: 12884901888, UpdatePending: true),
             SteamLibrary.ParseManifest(Vdf.ParseFile(Fixtures.PathOf("appmanifest_1086940.acf"))));
+    }
+
+    [Fact]
+    public void ManifestWithoutSizeOrFlagsHasNoSizeAndNoUpdate()
+    {
+        var app = SteamLibrary.ParseManifest(Vdf.Parse("\"AppState\" { \"appid\" \"10\" \"name\" \"X\" }"));
+
+        Assert.NotNull(app);
+        Assert.Null(app.SizeOnDisk);
+        Assert.False(app.UpdatePending);
     }
 
     [Fact]
