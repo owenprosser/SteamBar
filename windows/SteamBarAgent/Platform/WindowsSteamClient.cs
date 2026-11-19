@@ -22,9 +22,12 @@ public sealed class WindowsSteamClient(ISteamRegistry registry) : ISteamClient
 
     public int RunningAppId => registry.RunningAppId;
 
-    public void Launch(int appId)
+    public void Launch(int appId) => Open("steam://rungameid/" + appId.ToString(CultureInfo.InvariantCulture));
+
+    public void Install(int appId) => Open("steam://install/" + appId.ToString(CultureInfo.InvariantCulture));
+
+    private static void Open(string url)
     {
-        var url = "steam://rungameid/" + appId.ToString(CultureInfo.InvariantCulture);
         using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
     }
 }

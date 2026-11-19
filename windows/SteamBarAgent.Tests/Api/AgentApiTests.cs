@@ -20,6 +20,7 @@ public sealed class AgentApiTests : IAsyncLifetime
         public bool IsRunning { get; set; } = true;
         public int RunningAppId { get; set; }
         public List<int> Launched { get; } = [];
+        public List<int> Installed { get; } = [];
         public Exception? LaunchFailure { get; set; }
 
         public void Launch(int appId)
@@ -29,6 +30,15 @@ public sealed class AgentApiTests : IAsyncLifetime
                 throw LaunchFailure;
             }
             Launched.Add(appId);
+        }
+
+        public void Install(int appId)
+        {
+            if (LaunchFailure is not null)
+            {
+                throw LaunchFailure;
+            }
+            Installed.Add(appId);
         }
     }
 
@@ -210,6 +220,50 @@ public sealed class AgentApiTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Contains("No application is associated", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task InstallReturns202WithoutSettingTheFlag()
+    {
+        var response = await _client.PostAsync("/install", Json("""{"appId":1086940}"""));
+
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        Assert.Equal([1086940], _steam.Installed);
+        Assert.Empty(_steam.Launched);
+        Assert.False(_watcher.LaunchedFromMac);
+    }
+
+    [Theory]
+    [InlineData("""{"appId":0}""")]
+    [InlineData("""{}""")]
+    [InlineData("not json")]
+    public async Task InstallRejectsBadBodies(string body)
+    {
+        var response = await _client.PostAsync("/install", Json(body));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Empty(_steam.Installed);
+    }
+
+    [Fact]
+    public async Task InstallFailureReturns500()
+    {
+        _steam.LaunchFailure = new InvalidOperationException("No application is associated with steam://");
+
+        var response = await _client.PostAsync("/install", Json("""{"appId":570}"""));
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task InstallNeedsTheToken()
+    {
+        _client.DefaultRequestHeaders.Authorization = null;
+
+        var response = await _client.PostAsync("/install", Json("""{"appId":570}"""));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Empty(_steam.Installed);
     }
 
     [Fact]

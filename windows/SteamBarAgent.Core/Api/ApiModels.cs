@@ -14,6 +14,9 @@ public sealed record StatusResponse(
 /// <summary><c>POST /launch</c> body.</summary>
 public sealed record LaunchRequest(int AppId);
 
+/// <summary><c>POST /install</c> body.</summary>
+public sealed record InstallRequest(int AppId);
+
 /// <summary><c>POST /switch</c> body: <c>to</c> is "mac" or "pc".</summary>
 public sealed record SwitchRequest(string? To);
 

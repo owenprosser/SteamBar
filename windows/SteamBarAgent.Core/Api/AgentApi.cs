@@ -20,6 +20,9 @@ public interface ISteamClient
 
     /// <summary>Asks Steam to start the game (<c>steam://rungameid/&lt;appId&gt;</c>).</summary>
     void Launch(int appId);
+
+    /// <summary>Asks Steam to install the game (<c>steam://install/&lt;appId&gt;</c>); Steam shows its install dialog.</summary>
+    void Install(int appId);
 }
 
 /// <summary>Everything the HTTP endpoints need.</summary>
@@ -115,6 +118,24 @@ public static class AgentApi
             try
             {
                 services.Steam.Launch(request.AppId);
+            }
+            catch (Exception ex)
+            {
+                return Results.Problem(ex.Message, statusCode: StatusCodes.Status500InternalServerError);
+            }
+            return Results.StatusCode(StatusCodes.Status202Accepted);
+        });
+
+        app.MapPost("/install", async (HttpContext context) =>
+        {
+            var request = await ReadJson<InstallRequest>(context);
+            if (request is null || request.AppId <= 0)
+            {
+                return Results.BadRequest();
+            }
+            try
+            {
+                services.Steam.Install(request.AppId);
             }
             catch (Exception ex)
             {
