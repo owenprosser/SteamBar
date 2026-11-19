@@ -25,13 +25,22 @@ struct GameBrowserView: View {
             .searchable(text: $browser.searchText, placement: .sidebar)
             .navigationSplitViewColumnWidth(min: 220, ideal: 280)
             .toolbar {
-                ToolbarItemGroup {
-                    Picker("Show", selection: $browser.filter) {
-                        ForEach(BrowserModel.Filter.allCases) { Text($0.rawValue).tag($0) }
+                ToolbarItem {
+                    // One filter button, as in Mail, so the sidebar toolbar has room and nothing overflows.
+                    Menu {
+                        Picker("Show", selection: $browser.filter) {
+                            ForEach(BrowserModel.Filter.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        Picker("Sort By", selection: $browser.sort) {
+                            ForEach(BrowserModel.Sort.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label("Filter and Sort", systemImage: browser.filter == .all
+                            ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     }
-                    Picker("Sort By", selection: $browser.sort) {
-                        ForEach(BrowserModel.Sort.allCases) { Text($0.rawValue).tag($0) }
-                    }
+                    .help("Show and sort games")
                 }
             }
         } detail: {

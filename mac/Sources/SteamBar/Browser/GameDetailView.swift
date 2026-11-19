@@ -9,7 +9,7 @@ struct GameDetailView: View {
     let game: Game
     @State private var details: GameDetails?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.openURL) private var openURL
+    @State private var showsStore = false
 
     init(model: AppModel, game: Game) {
         self.model = model
@@ -19,6 +19,26 @@ struct GameDetailView: View {
     }
 
     var body: some View {
+        ZStack {
+            gameDetails
+            if showsStore {
+                // Slides in from the trailing edge and leaves the same way.
+                StorePageView(url: SteamStore.storePageURL(appID: game.appID)) {
+                    withAnimation(pageAnimation) { showsStore = false }
+                }
+                .transition(reduceMotion ? .opacity : .move(edge: .trailing))
+                .zIndex(1)
+            }
+        }
+        .clipped()
+    }
+
+    /// Critically damped, no bounce: the page arrives because of a click, not a flick.
+    private var pageAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: 0.2) : .smooth(duration: 0.35)
+    }
+
+    private var gameDetails: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
@@ -57,9 +77,9 @@ struct GameDetailView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy)
                 Button {
-                    openURL(SteamStore.storePageURL(appID: game.appID))
+                    withAnimation(pageAnimation) { showsStore = true }
                 } label: {
-                    Label("View in Steam Store", systemImage: "arrow.up.forward.app")
+                    Label("Store Page", systemImage: "bag")
                 }
                 .buttonStyle(.bordered)
             }
