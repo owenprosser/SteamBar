@@ -6,11 +6,13 @@ struct GameFormatTests {
     @Test func achievementDetail() {
         var achievement = Achievement(
             id: "A", name: "A", description: nil, hidden: false, unlockedAt: nil, iconURL: nil,
-            lockedIconURL: nil, globalPercent: 4.25)
-        #expect(GameFormat.achievementDetail(achievement) == "4.2 % of players")
+            lockedIconURL: nil, globalPercent: 4.24)
+        // The system's percent format, e.g. "4.2%" in English (no space before the sign).
+        let rarity = 0.0424.formatted(.percent.precision(.fractionLength(1))) + " of players"
+        #expect(GameFormat.achievementDetail(achievement) == rarity)
         achievement.unlockedAt = Date(timeIntervalSince1970: 1763000000)
         let date = Date(timeIntervalSince1970: 1763000000).formatted(date: .abbreviated, time: .omitted)
-        #expect(GameFormat.achievementDetail(achievement) == "Unlocked \(date) · 4.2 % of players")
+        #expect(GameFormat.achievementDetail(achievement) == "Unlocked \(date) · \(rarity)")
         achievement.unlockedAt = Date(timeIntervalSince1970: 0) // unlocked before Steam recorded times
         achievement.globalPercent = nil
         #expect(GameFormat.achievementDetail(achievement) == "Unlocked")

@@ -15,13 +15,17 @@ enum BrowserTextStyle {
     case statDetail
     /// A field's name above its value in About, e.g. Developer: body size, grey.
     case infoLabel
-    /// Small grey labels: "3 of 51", an achievement's unlock date and rarity.
+    /// Small grey labels, e.g. "3 of 51".
     case label
     /// An achievement's name.
     case itemTitle
+    /// The line under an achievement's name.
+    case itemDescription
+    /// Supporting facts at the foot of an item: unlock date, rarity. Smallest and faintest.
+    case meta
     /// Paragraphs such as the store description.
     case body
-    /// Supporting lines: achievement descriptions, dates, rarity, status.
+    /// Supporting sentences: status, "None unlocked yet.", errors.
     case detail
 
     var font: Font {
@@ -34,6 +38,8 @@ enum BrowserTextStyle {
         case .infoLabel: .body
         case .label: .subheadline
         case .itemTitle: .body.weight(.medium)
+        case .itemDescription: .subheadline
+        case .meta: .caption
         case .body: .body
         case .detail: .callout
         }
@@ -42,8 +48,8 @@ enum BrowserTextStyle {
     var color: HierarchicalShapeStyle {
         switch self {
         case .title, .sectionTitle, .itemTitle, .body: .primary
-        case .statValue, .statDetail, .infoLabel, .label, .detail: .secondary
-        case .statLabel: .tertiary
+        case .statValue, .statDetail, .infoLabel, .label, .itemDescription, .detail: .secondary
+        case .statLabel, .meta: .tertiary
         }
     }
 }

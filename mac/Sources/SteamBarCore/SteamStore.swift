@@ -58,9 +58,45 @@ public struct SteamStore: Sendable {
             + format.replacingOccurrences(of: "${FILENAME}", with: hero))
     }
 
+    /// Every achievement the game defines, with descriptions (hidden ones included) and global unlock
+    /// percentages, in Steam's order; empty if it has none. Keyless, as used by Steam's own store.
+    public func gameAchievements(appID: Int) async throws -> [AchievementSchemaEntry] {
+        let url = URL(string: "https://api.steampowered.com/IPlayerService/GetGameAchievements/v1/?appid=\(appID)&language=english")!
+        let (data, response) = try await http.send(URLRequest(url: url, timeoutInterval: 15))
+        guard response.statusCode == 200 else { throw SteamBarError.httpStatus(response.statusCode) }
+        let iconBase = "https://shared.akamai.steamstatic.com/community_assets/images/apps/\(appID)/"
+        return try JSONDecoder().decode(GameAchievementsResponse.self, from: data).response.achievements?.map { entry in
+            AchievementSchemaEntry(
+                apiName: entry.internal_name, displayName: entry.localized_name,
+                description: entry.localized_desc.flatMap { $0.isEmpty ? nil : $0 }, hidden: entry.hidden ?? false,
+                icon: entry.icon.flatMap { URL(string: iconBase + $0) },
+                iconGray: entry.icon_gray.flatMap { URL(string: iconBase + $0) },
+                globalPercent: entry.player_percent_unlocked.flatMap(Double.init))
+        } ?? []
+    }
+
     public static func storePageURL(appID: Int) -> URL {
         URL(string: "https://store.steampowered.com/app/\(appID)")!
     }
+}
+
+private struct GameAchievementsResponse: Decodable {
+    struct Body: Decodable {
+        let achievements: [Entry]?
+    }
+
+    struct Entry: Decodable {
+        let internal_name: String
+        let localized_name: String
+        let localized_desc: String?
+        let hidden: Bool?
+        let icon: String?
+        let icon_gray: String?
+        /// A string, e.g. "41.6".
+        let player_percent_unlocked: String?
+    }
+
+    let response: Body
 }
 
 private struct StoreItemsResponse: Decodable {

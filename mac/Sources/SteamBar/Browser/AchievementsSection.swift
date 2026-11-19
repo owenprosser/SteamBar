@@ -229,11 +229,11 @@ private struct AchievementRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(isSecret ? "Hidden achievement" : achievement.name).textStyle(.itemTitle)
                 if !isSecret, let description = achievement.description {
-                    Text(description).textStyle(.detail)
+                    Text(description).textStyle(.itemDescription)
                 }
                 let detail = GameFormat.achievementDetail(achievement)
                 if !detail.isEmpty {
-                    Text(detail).textStyle(.label)
+                    Text(detail).textStyle(.meta)
                 }
             }
         }

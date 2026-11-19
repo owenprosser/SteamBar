@@ -8,8 +8,7 @@ private func steamHTTP(failing: Bool = false) -> FakeHTTPClient {
         if failing { throw URLError(.notConnectedToInternet) }
         switch request.url?.path ?? "" {
         case let path where path.contains("GetPlayerAchievements"): return (200, Data(playerAchievementsJSON.utf8))
-        case let path where path.contains("GetSchemaForGame"): return (200, Data(schemaJSON.utf8))
-        case let path where path.contains("GetGlobalAchievementPercentages"): return (200, Data(percentagesJSON.utf8))
+        case let path where path.contains("GetGameAchievements"): return (200, Data(gameAchievementsJSON.utf8))
         case "/api/appdetails": return (200, Data(appDetailsJSON.utf8))
         case let path where path.contains("GetItems"): return (200, Data(storeItemsJSON.utf8))
         case let path where path.hasSuffix("library_hero.jpg"): return (200, Data([0x0A]))
@@ -121,20 +120,6 @@ struct GameDetailsLoaderTests {
         let details = await GameDetailsLoader(directory: makeTemporaryDirectory(), http: http)
             .details(appID: 1, steam: steamAPI(http))
         #expect(throws: SteamBarError.privateProfile) { try details.achievements.get() }
-    }
-
-    @Test func missingRarityStillShowsAchievements() async throws {
-        let http = FakeHTTPClient { request in
-            switch request.url?.path ?? "" {
-            case let path where path.contains("GetPlayerAchievements"): (200, Data(playerAchievementsJSON.utf8))
-            case let path where path.contains("GetSchemaForGame"): (200, Data(schemaJSON.utf8))
-            default: (500, Data())
-            }
-        }
-        let details = await GameDetailsLoader(directory: makeTemporaryDirectory(), http: http)
-            .details(appID: 1, steam: steamAPI(http))
-        let summary = try #require(try details.achievements.get())
-        #expect(summary.achievements.allSatisfy { $0.globalPercent == nil })
     }
 
     @Test func achievementIconIsCached() async {

@@ -52,16 +52,17 @@ public struct AchievementSummary: Codable, Sendable, Hashable {
         self.achievements = achievements.sorted(by: Self.displayOrder)
     }
 
-    /// nil when the game has no stats or no achievements.
-    public static func build(
-        schema: [AchievementSchemaEntry], unlocked: [String: Date]?, percentages: [String: Double]
-    ) -> AchievementSummary? {
+    /// nil when the game has no stats or no achievements. A hidden achievement's description is kept
+    /// only once it's unlocked, so locked ones stay secret.
+    public static func build(schema: [AchievementSchemaEntry], unlocked: [String: Date]?) -> AchievementSummary? {
         guard let unlocked, !schema.isEmpty else { return nil }
         return AchievementSummary(achievements: schema.map { entry in
-            Achievement(
-                id: entry.apiName, name: entry.displayName, description: entry.description, hidden: entry.hidden,
-                unlockedAt: unlocked[entry.apiName], iconURL: entry.icon, lockedIconURL: entry.iconGray,
-                globalPercent: percentages[entry.apiName])
+            let unlockedAt = unlocked[entry.apiName]
+            return Achievement(
+                id: entry.apiName, name: entry.displayName,
+                description: entry.hidden && unlockedAt == nil ? nil : entry.description, hidden: entry.hidden,
+                unlockedAt: unlockedAt, iconURL: entry.icon, lockedIconURL: entry.iconGray,
+                globalPercent: entry.globalPercent)
         })
     }
 
@@ -79,7 +80,7 @@ public struct AchievementSummary: Codable, Sendable, Hashable {
     }
 }
 
-/// One entry of `GetSchemaForGame`.
+/// One achievement as the game defines it, from `IPlayerService/GetGameAchievements`.
 public struct AchievementSchemaEntry: Codable, Sendable, Hashable {
     public var apiName: String
     public var displayName: String
@@ -87,9 +88,12 @@ public struct AchievementSchemaEntry: Codable, Sendable, Hashable {
     public var hidden: Bool
     public var icon: URL?
     public var iconGray: URL?
+    /// Percent of all players who have it.
+    public var globalPercent: Double?
 
     public init(
-        apiName: String, displayName: String, description: String?, hidden: Bool, icon: URL?, iconGray: URL?
+        apiName: String, displayName: String, description: String?, hidden: Bool, icon: URL?, iconGray: URL?,
+        globalPercent: Double?
     ) {
         self.apiName = apiName
         self.displayName = displayName
@@ -97,5 +101,6 @@ public struct AchievementSchemaEntry: Codable, Sendable, Hashable {
         self.hidden = hidden
         self.icon = icon
         self.iconGray = iconGray
+        self.globalPercent = globalPercent
     }
 }

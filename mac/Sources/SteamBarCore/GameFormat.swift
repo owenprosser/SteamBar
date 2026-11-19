@@ -46,7 +46,7 @@ public enum GameFormat {
                 : "Unlocked")
         }
         if let percent = achievement.globalPercent {
-            parts.append(String(format: "%.1f %% of players", percent))
+            parts.append((percent / 100).formatted(.percent.precision(.fractionLength(1))) + " of players")
         }
         return parts.joined(separator: " · ")
     }

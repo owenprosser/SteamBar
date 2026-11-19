@@ -47,8 +47,7 @@ The menu bar menu is unchanged: it shows the 10 most recently played games.
 | Library, names, icons, last played, total and 2-week playtime | Steam Web API `IPlayerService/GetOwnedGames` (`playtime_forever`, `playtime_2weeks`) | `games.json`, refreshed as now |
 | Install state, size on disk, update pending | Agent `GET /games` | in `games.json` (last known) |
 | Player achievements | `ISteamUserStats/GetPlayerAchievements/v1` (key, steamid, appid) | 2 min; rechecked every 2 min while the game's page is open |
-| Achievement names, descriptions, icons, hidden flag | `ISteamUserStats/GetSchemaForGame/v2` (key, appid) | 7 days |
-| Global rarity | `ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2` (gameid) | 7 days |
+| Achievement names, descriptions (hidden ones included; a locked hidden one's is never shown), icons, hidden flag, global rarity | `IPlayerService/GetGameAchievements/v1` (appid, language; no key; undocumented, used by Steam's store) | 7 days |
 | Description, developer, publisher, release date, genres | `https://store.steampowered.com/api/appdetails?appids=<id>` (unofficial; ~200 requests / 5 min) | 7 days |
 | Artwork | Library hero (1920 × 620) at the URL from the keyless `IStoreBrowseService/GetItems` with `include_assets` (hashed folder and `?t=` timestamp); no fallback image | lookup daily; image kept while its URL is unchanged |
 | Achievement icons | URLs from the schema | 7 days |

@@ -99,14 +99,10 @@ public actor GameDetailsLoader {
                 PlayerCache(unlocked: try await steam.playerAchievements(appID: appID))
             }.unlocked
             guard unlocked != nil else { return .success(nil) }
-            let schema = try await cached("schema.json", appID: appID, maxAge: Self.staticMaxAge) {
-                try await steam.achievementSchema(appID: appID)
+            let schema = try await cached("achievements.json", appID: appID, maxAge: Self.staticMaxAge) {
+                try await SteamStore(http: http).gameAchievements(appID: appID)
             }
-            // Rarity is optional decoration: without it the section still shows.
-            let percentages = (try? await cached("percentages.json", appID: appID, maxAge: Self.staticMaxAge) {
-                try await steam.globalAchievementPercentages(appID: appID)
-            }) ?? [:]
-            return .success(AchievementSummary.build(schema: schema, unlocked: unlocked, percentages: percentages))
+            return .success(AchievementSummary.build(schema: schema, unlocked: unlocked))
         } catch {
             return .failure(error)
         }

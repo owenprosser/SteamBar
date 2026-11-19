@@ -69,4 +69,26 @@ struct SteamStoreTests {
     @Test func storePageURL() {
         #expect(SteamStore.storePageURL(appID: 570).absoluteString == "https://store.steampowered.com/app/570")
     }
+
+    @Test func gameAchievementsIncludeHiddenDescriptionsAndRarity() async throws {
+        let http = FakeHTTPClient { _ in (200, Data(gameAchievementsJSON.utf8)) }
+
+        let achievements = try await SteamStore(http: http).gameAchievements(appID: 1174180)
+
+        #expect(achievements.count == 4)
+        #expect(achievements[3] == AchievementSchemaEntry(
+            apiName: "SECRET", displayName: "Secret", description: "Find the secret", hidden: true,
+            icon: URL(string: "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/secret.jpg"),
+            iconGray: URL(string: "https://shared.akamai.steamstatic.com/community_assets/images/apps/1174180/secret_gray.jpg"),
+            globalPercent: 0.4))
+        let url = try #require(http.requests.first?.url)
+        #expect(url.host == "api.steampowered.com")
+        #expect(url.path == "/IPlayerService/GetGameAchievements/v1")
+        #expect(url.query == "appid=1174180&language=english")
+    }
+
+    @Test func gameWithoutAchievementsIsEmpty() async throws {
+        let http = FakeHTTPClient { _ in (200, Data(#"{"response":{}}"#.utf8)) }
+        #expect(try await SteamStore(http: http).gameAchievements(appID: 10).isEmpty)
+    }
 }

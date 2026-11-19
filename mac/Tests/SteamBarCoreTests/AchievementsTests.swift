@@ -10,17 +10,14 @@ let playerAchievementsJSON = """
       {"apiname":"SECRET","achieved":0,"unlocktime":0}
     ],"success":true}}
     """
-let schemaJSON = """
-    {"game":{"gameName":"Hades II","availableGameStats":{"achievements":[
-      {"name":"FIRST","displayName":"First Steps","hidden":0,"description":"Start a run","icon":"https://cdn/first.jpg","icongray":"https://cdn/first_gray.jpg"},
-      {"name":"SECOND","displayName":"Again","hidden":0,"description":"Start two runs","icon":"https://cdn/second.jpg","icongray":"https://cdn/second_gray.jpg"},
-      {"name":"RARE","displayName":"Rare One","hidden":0,"description":"Win","icon":"https://cdn/rare.jpg","icongray":"https://cdn/rare_gray.jpg"},
-      {"name":"SECRET","displayName":"Secret","hidden":1,"icon":"https://cdn/secret.jpg","icongray":"https://cdn/secret_gray.jpg"}
-    ]}}}
-    """
-let percentagesJSON = """
-    {"achievementpercentages":{"achievements":[
-      {"name":"FIRST","percent":"90.5"},{"name":"SECOND","percent":70.1},{"name":"RARE","percent":"1.2"}
+/// `IPlayerService/GetGameAchievements`, trimmed. Unlike `GetSchemaForGame`, it describes hidden
+/// achievements too, and carries each one's global unlock percentage (as a string).
+let gameAchievementsJSON = """
+    {"response":{"achievements":[
+      {"internal_name":"FIRST","localized_name":"First Steps","localized_desc":"Start a run","hidden":false,"icon":"first.jpg","icon_gray":"first_gray.jpg","player_percent_unlocked":"90.5"},
+      {"internal_name":"SECOND","localized_name":"Again","localized_desc":"Start two runs","hidden":false,"icon":"second.jpg","icon_gray":"second_gray.jpg","player_percent_unlocked":"70.1"},
+      {"internal_name":"RARE","localized_name":"Rare One","localized_desc":"Win","hidden":false,"icon":"rare.jpg","icon_gray":"rare_gray.jpg","player_percent_unlocked":"1.2"},
+      {"internal_name":"SECRET","localized_name":"Secret","localized_desc":"Find the secret","hidden":true,"icon":"secret.jpg","icon_gray":"secret_gray.jpg","player_percent_unlocked":"0.4"}
     ]}}
     """
 
@@ -62,46 +59,17 @@ struct AchievementsAPITests {
         let (steam, _) = api { _ in (500, Data()) }
         await #expect(throws: SteamBarError.httpStatus(500)) { try await steam.playerAchievements(appID: 1) }
     }
-
-    @Test func schemaMapsEntries() async throws {
-        let (steam, http) = api { _ in (200, Data(schemaJSON.utf8)) }
-
-        let schema = try await steam.achievementSchema(appID: 1145350)
-
-        #expect(schema.count == 4)
-        #expect(schema[3] == AchievementSchemaEntry(
-            apiName: "SECRET", displayName: "Secret", description: nil, hidden: true,
-            icon: URL(string: "https://cdn/secret.jpg"), iconGray: URL(string: "https://cdn/secret_gray.jpg")))
-        #expect(http.requests.first?.url?.path == "/ISteamUserStats/GetSchemaForGame/v2")
-    }
-
-    @Test func schemaWithoutAchievementsIsEmpty() async throws {
-        let (steam, _) = api { _ in (200, Data(#"{"game":{}}"#.utf8)) }
-        #expect(try await steam.achievementSchema(appID: 1).isEmpty)
-    }
-
-    @Test func percentagesAcceptStringsAndNumbers() async throws {
-        let (steam, http) = api { _ in (200, Data(percentagesJSON.utf8)) }
-
-        let percentages = try await steam.globalAchievementPercentages(appID: 1145350)
-
-        #expect(percentages == ["FIRST": 90.5, "SECOND": 70.1, "RARE": 1.2])
-        let url = try #require(http.requests.first?.url)
-        #expect(url.path == "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v2")
-        #expect(url.query?.contains("gameid=1145350") == true)
-    }
 }
 
 struct AchievementSummaryTests {
     private func schema() async throws -> [AchievementSchemaEntry] {
-        try await SteamWebAPI(http: FakeHTTPClient { _ in (200, Data(schemaJSON.utf8)) }, apiKey: "K", steamID: "S")
-            .achievementSchema(appID: 1)
+        try await SteamStore(http: FakeHTTPClient { _ in (200, Data(gameAchievementsJSON.utf8)) })
+            .gameAchievements(appID: 1)
     }
 
     @Test func buildsInDisplayOrder() async throws {
         let unlocked = ["FIRST": Date(timeIntervalSince1970: 100), "SECOND": Date(timeIntervalSince1970: 200)]
-        let summary = try #require(AchievementSummary.build(
-            schema: try await schema(), unlocked: unlocked, percentages: ["FIRST": 90, "SECOND": 70, "RARE": 1.2]))
+        let summary = try #require(AchievementSummary.build(schema: try await schema(), unlocked: unlocked))
 
         #expect(summary.achievements.map(\.id) == ["SECOND", "FIRST", "RARE", "SECRET"])
         #expect(summary.unlockedCount == 2)
@@ -111,9 +79,17 @@ struct AchievementSummaryTests {
     }
 
     @Test func lockedSortMostCommonFirst() async throws {
-        let summary = try #require(AchievementSummary.build(
-            schema: try await schema(), unlocked: [:], percentages: ["FIRST": 1, "SECOND": 50, "RARE": 10]))
-        #expect(summary.achievements.map(\.id) == ["SECOND", "RARE", "FIRST", "SECRET"])
+        let summary = try #require(AchievementSummary.build(schema: try await schema(), unlocked: [:]))
+        #expect(summary.achievements.map(\.id) == ["FIRST", "SECOND", "RARE", "SECRET"])
+    }
+
+    @Test func hiddenDescriptionsShowOnlyOnceUnlocked() async throws {
+        let locked = try #require(AchievementSummary.build(schema: try await schema(), unlocked: [:]))
+        #expect(locked.achievements.first { $0.id == "SECRET" }?.description == nil)
+
+        let unlocked = try #require(AchievementSummary.build(
+            schema: try await schema(), unlocked: ["SECRET": Date(timeIntervalSince1970: 100)]))
+        #expect(unlocked.achievements.first { $0.id == "SECRET" }?.description == "Find the secret")
     }
 
     @Test func splitsUnlockedAndLockedKeepingOrder() {
@@ -130,7 +106,7 @@ struct AchievementSummaryTests {
     }
 
     @Test func noStatsOrEmptySchemaIsNil() async throws {
-        #expect(AchievementSummary.build(schema: try await schema(), unlocked: nil, percentages: [:]) == nil)
-        #expect(AchievementSummary.build(schema: [], unlocked: [:], percentages: [:]) == nil)
+        #expect(AchievementSummary.build(schema: try await schema(), unlocked: nil) == nil)
+        #expect(AchievementSummary.build(schema: [], unlocked: [:]) == nil)
     }
 }
