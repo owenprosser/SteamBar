@@ -10,7 +10,6 @@ struct GameDetailView: View {
     @State private var details: GameDetails?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsStore = false
-    @State private var storeIsLoading = true
     @Environment(\.openURL) private var openURL
 
     init(model: AppModel, game: Game) {
@@ -25,7 +24,7 @@ struct GameDetailView: View {
             gameDetails
             if showsStore {
                 // Slides in from the trailing edge and leaves the same way.
-                StoreWebView(url: storeURL, isLoading: $storeIsLoading)
+                StorePage(url: storeURL)
                     .background(.background)
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing))
                 .zIndex(1)
@@ -42,11 +41,6 @@ struct GameDetailView: View {
                     }
                     .keyboardShortcut(.cancelAction)
                     .help("Back to \(game.name)")
-                }
-                ToolbarItem(placement: .primaryAction) {
-                    if storeIsLoading {
-                        ProgressView().controlSize(.small)
-                    }
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -106,7 +100,6 @@ struct GameDetailView: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(model.isBusy)
                 Button {
-                    storeIsLoading = true
                     withAnimation(pageAnimation) { showsStore = true }
                 } label: {
                     Label("Store Page", systemImage: "bag")
