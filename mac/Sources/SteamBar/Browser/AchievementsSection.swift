@@ -193,10 +193,10 @@ private struct AchievementRow: View {
                 if let icon {
                     Image(nsImage: icon).resizable()
                 } else {
-                    RoundedRectangle(cornerRadius: 4).fill(.quaternary)
+                    Rectangle().fill(.quaternary)
                 }
             }
-            .frame(width: 40, height: 40)
+            .iconFrame(40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(isSecret ? "Hidden achievement" : achievement.name).textStyle(.itemTitle)
                 if !isSecret, let description = achievement.description {

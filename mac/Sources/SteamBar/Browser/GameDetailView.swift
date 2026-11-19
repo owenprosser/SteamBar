@@ -84,7 +84,7 @@ struct GameDetailView: View {
                         .foregroundStyle(.tertiary)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10))
+            .clipShape(.rect(cornerRadius: 10, style: .continuous))
     }
 
     /// Includes the byte count so refreshed artwork after the cache expires isn't masked by the old image.

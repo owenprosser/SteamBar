@@ -16,7 +16,7 @@ struct GameListRow: View {
                     Image(systemName: "gamecontroller").foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 32, height: 32)
+            .iconFrame(32)
             VStack(alignment: .leading) {
                 Text(game.name).lineLimit(1)
                 Text(GameFormat.subtitle(for: game))
