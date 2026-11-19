@@ -24,12 +24,22 @@ public enum GameFormat {
     }
 
     public static func installState(_ install: InstallState?) -> String {
+        [installSummary(install), installDetail(install)].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// "Installed", "Not installed" or "Unknown".
+    public static func installSummary(_ install: InstallState?) -> String {
         guard let install else { return "Unknown" }
-        guard install.installed else { return "Not installed" }
-        var parts = ["Installed"]
+        return install.installed ? "Installed" : "Not installed"
+    }
+
+    /// Size on disk and "Update pending" for an installed game; nil when there's nothing to add.
+    public static func installDetail(_ install: InstallState?) -> String? {
+        guard let install, install.installed else { return nil }
+        var parts: [String] = []
         if let size = install.sizeOnDisk { parts.append(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) }
         if install.updatePending { parts.append("Update pending") }
-        return parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     public static func lastPlayed(_ date: Date?) -> String {

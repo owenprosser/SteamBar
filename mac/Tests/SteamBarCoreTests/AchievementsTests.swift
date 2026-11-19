@@ -116,17 +116,17 @@ struct AchievementSummaryTests {
         #expect(summary.achievements.map(\.id) == ["SECOND", "RARE", "FIRST", "SECRET"])
     }
 
-    @Test func previewIsTheFirstFiveInDisplayOrder() {
-        let achievements = (1...8).map { index in
+    @Test func splitsUnlockedAndLockedKeepingOrder() {
+        let achievements = (1...4).map { index in
             Achievement(
                 id: "A\(index)", name: "A\(index)", description: nil, hidden: false,
-                unlockedAt: index <= 6 ? Date(timeIntervalSince1970: TimeInterval(index)) : nil,
-                iconURL: nil, lockedIconURL: nil, globalPercent: nil)
+                unlockedAt: index <= 2 ? Date(timeIntervalSince1970: TimeInterval(index)) : nil,
+                iconURL: nil, lockedIconURL: nil, globalPercent: Double(index))
         }
         let summary = AchievementSummary(achievements: achievements)
 
-        #expect(summary.preview.map(\.id) == ["A6", "A5", "A4", "A3", "A2"])
-        #expect(AchievementSummary(achievements: Array(achievements.prefix(3))).preview.count == 3)
+        #expect(summary.unlocked.map(\.id) == ["A2", "A1"])
+        #expect(summary.locked.map(\.id) == ["A4", "A3"]) // most commonly earned first
     }
 
     @Test func noStatsOrEmptySchemaIsNil() async throws {

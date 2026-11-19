@@ -62,4 +62,16 @@ struct GameFormatTests {
         let date = Date(timeIntervalSince1970: 1763000000)
         #expect(GameFormat.lastPlayed(date) == date.formatted(date: .abbreviated, time: .omitted))
     }
+
+    @Test func installSummaryAndDetail() {
+        #expect(GameFormat.installSummary(nil) == "Unknown")
+        #expect(GameFormat.installSummary(.notInstalled) == "Not installed")
+        #expect(GameFormat.installSummary(InstallState(installed: true)) == "Installed")
+        #expect(GameFormat.installDetail(nil) == nil)
+        #expect(GameFormat.installDetail(.notInstalled) == nil)
+        #expect(GameFormat.installDetail(InstallState(installed: true)) == nil)
+        let size = ByteCountFormatter.string(fromByteCount: 1024, countStyle: .file)
+        #expect(GameFormat.installDetail(InstallState(installed: true, sizeOnDisk: 1024, updatePending: true))
+            == "\(size) · Update pending")
+    }
 }

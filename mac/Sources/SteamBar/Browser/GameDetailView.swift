@@ -9,6 +9,7 @@ struct GameDetailView: View {
     let game: Game
     @State private var details: GameDetails?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.openURL) private var openURL
 
     init(model: AppModel, game: Game) {
         self.model = model
@@ -44,8 +45,8 @@ struct GameDetailView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             artwork
-            Text(game.name).font(.largeTitle.bold())
-            VStack(alignment: .leading, spacing: 6) {
+            Text(game.name).textStyle(.title)
+            HStack {
                 Group {
                     if game.install?.installed == false {
                         Button("Install on PC") { Task { await model.install(game) } }
@@ -54,12 +55,16 @@ struct GameDetailView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.large)
                 .disabled(model.isBusy)
-                Text(model.status)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                Button {
+                    openURL(SteamStore.storePageURL(appID: game.appID))
+                } label: {
+                    Label("View in Steam Store", systemImage: "arrow.up.forward.app")
+                }
+                .buttonStyle(.bordered)
             }
+            .controlSize(.large)
+            Text(model.status).textStyle(.detail)
         }
     }
 
@@ -88,24 +93,34 @@ struct GameDetailView: View {
     }
 
     private var stats: some View {
-        GroupBox("Stats") {
-            HStack(alignment: .top, spacing: 24) {
-                VStack {
-                    LabeledContent("Total playtime", value: GameFormat.playtime(minutes: game.playtimeTotal) ?? "—")
-                    LabeledContent("Last two weeks", value: GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—")
-                    LabeledContent("Last played", value: GameFormat.lastPlayed(game.lastPlayed))
-                }
-                VStack {
-                    LabeledContent("On the PC", value: GameFormat.installState(game.install))
-                }
+        GroupBox {
+            HStack(alignment: .top, spacing: 16) {
+                stat(GameFormat.playtime(minutes: game.playtimeTotal) ?? "—", "Total playtime")
+                stat(GameFormat.recentPlaytime(minutes: game.playtimeRecent) ?? "—", "Last two weeks")
+                stat(GameFormat.lastPlayed(game.lastPlayed), "Last played")
+                stat(GameFormat.installSummary(game.install),
+                     ["On the PC", GameFormat.installDetail(game.install)].compactMap { $0 }.joined(separator: " · "))
             }
             .padding(4)
+        } label: {
+            Text("Stats").textStyle(.sectionTitle)
         }
     }
 
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value)
+                .textStyle(.statValue)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(label).textStyle(.label)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var about: some View {
-        GroupBox("About") {
-            VStack(alignment: .leading, spacing: 8) {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
                 switch details?.store {
                 case nil:
                     storeContent(Self.placeholderStore)
@@ -113,27 +128,37 @@ struct GameDetailView: View {
                 case .success(let store?):
                     storeContent(store)
                 case .success(nil):
-                    EmptyView()
+                    Text("No store page for this game.").textStyle(.detail)
                 case .failure:
-                    Text("Couldn't load store info.").foregroundStyle(.secondary)
+                    Text("Couldn't load store info.").textStyle(.detail)
                 }
-                Link("View in Steam Store", destination: SteamStore.storePageURL(appID: game.appID))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(4)
+        } label: {
+            Text("About").textStyle(.sectionTitle)
         }
     }
 
     @ViewBuilder private func storeContent(_ store: StoreDetails) -> some View {
-        if !store.shortDescription.isEmpty { Text(store.shortDescription) }
-        if !store.developers.isEmpty {
-            LabeledContent("Developer", value: store.developers.joined(separator: ", "))
+        if !store.shortDescription.isEmpty {
+            Text(store.shortDescription).textStyle(.body)
         }
-        if !store.publishers.isEmpty {
-            LabeledContent("Publisher", value: store.publishers.joined(separator: ", "))
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 4) {
+            field("Developer", store.developers.joined(separator: ", "))
+            field("Publisher", store.publishers.joined(separator: ", "))
+            field("Released", store.releaseDate ?? "")
+            field("Genres", store.genres.joined(separator: ", "))
         }
-        if let date = store.releaseDate { LabeledContent("Released", value: date) }
-        if !store.genres.isEmpty { LabeledContent("Genres", value: store.genres.joined(separator: ", ")) }
+    }
+
+    @ViewBuilder private func field(_ label: String, _ value: String) -> some View {
+        if !value.isEmpty {
+            GridRow {
+                Text(label).textStyle(.label)
+                Text(value).textStyle(.body)
+            }
+        }
     }
 
     /// Shape of a typical store entry, drawn redacted while the real one loads.

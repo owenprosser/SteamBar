@@ -38,9 +38,14 @@ public struct AchievementSummary: Codable, Sendable, Hashable {
 
     public var unlockedCount: Int { achievements.count(where: \.isUnlocked) }
 
-    /// What the browser shows before "Show All": the most recent unlocks, or with none unlocked,
-    /// the most commonly earned locked ones.
-    public var preview: [Achievement] { Array(achievements.prefix(5)) }
+    /// How many achievements the browser shows before "Show All".
+    public static let previewCount = 5
+
+    /// Newest first.
+    public var unlocked: [Achievement] { achievements.filter(\.isUnlocked) }
+
+    /// Most commonly earned first, so the closest to reach come first.
+    public var locked: [Achievement] { achievements.filter { !$0.isUnlocked } }
 
     public init(achievements: [Achievement]) {
         self.achievements = achievements.sorted(by: Self.displayOrder)
