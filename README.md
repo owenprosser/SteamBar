@@ -1,8 +1,6 @@
-<p align="center">
-  <img src="assets/AppIcon.png" width="200" alt="SteamBar icon">
-</p>
-
-# SteamBar
+<h1 align="center">
+  <img src="assets/readme-banner.png" width="100%" alt="SteamBar: launch Steam games on your Windows gaming PC from the Mac menu bar. Your monitor, keyboard and mouse follow, and come back when you quit.">
+</h1>
 
 A Mac menu bar app for a desk where a Mac and a Windows gaming PC share one monitor and a Logitech keyboard and mouse.
 
