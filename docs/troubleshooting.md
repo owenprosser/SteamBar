@@ -24,7 +24,7 @@ Check DDC/CI is on in the monitor's menu. If `ddc-input` reports `noExternalDisp
 
 ### The keyboard or mouse doesn't switch
 
-`hidOpenFailed` means Input Monitoring hasn't been granted, or was granted after the app started; quit and reopen it. `deviceNotFound` means the device isn't connected to this Mac over Bluetooth or the product ID is wrong, so run `hid-list`. `timeout` usually means the device was asleep; press a key and try again. `changeHostUnsupported` means the device doesn't have Easy-Switch.
+`hidOpenFailed` means Input Monitoring hasn't been granted, or was granted after the app started; quit and reopen it. If SteamBar is already ticked under Input Monitoring and it still fails, the permission belongs to a differently signed copy (for example, a build from source before installing a release). Run `tccutil reset ListenEvent com.owenprosser.SteamBar`, reopen SteamBar and allow it again; releases keep the permission across updates after that. `deviceNotFound` means the device isn't connected to this Mac over Bluetooth or the product ID is wrong, so run `hid-list`. `timeout` usually means the device was asleep; press a key and try again. `changeHostUnsupported` means the device doesn't have Easy-Switch.
 
 ### The device should have moved but didn't, with no error
 
