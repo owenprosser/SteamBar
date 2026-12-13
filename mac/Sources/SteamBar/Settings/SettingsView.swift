@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     let model: AppModel
+    let updater: Updater
 
     var body: some View {
         TabView {
@@ -16,7 +17,7 @@ struct SettingsView: View {
                 .tabItem { Label("Devices", systemImage: "keyboard") }
             BrowserSettingsTab(model: model)
                 .tabItem { Label("Browser", systemImage: "photo") }
-            GeneralSettingsTab()
+            GeneralSettingsTab(updater: updater)
                 .tabItem { Label("General", systemImage: "gearshape") }
         }
         .frame(width: 480, height: 420)

@@ -33,6 +33,9 @@ The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not use
 18. Leave a game's page open in the Games window while playing it on the PC: a new unlock appears within about two minutes, without reloading the page.
 19. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
 20. A fully successful "Switch Desk to PC" makes the menu's status line show "Desk switched to PC".
+21. Settings › General shows the version ("Development build" for local builds) and the "Check for updates automatically" toggle, which survives reopening Settings.
+22. Releases: with an older release installed and a newer `mac-v…` release published, Check for Updates… (menu or Settings) shows Sparkle's window with the new version; Install Update replaces the app and relaunches it, and SteamBar still has its Keychain items (no prompt) and Input Monitoring.
+23. With automatic checks on and a newer release published, within a day the menu gains "Update to <version>…" at the top; choosing it opens Sparkle's window in front.
 
 ## Hardware
 

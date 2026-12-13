@@ -5,10 +5,15 @@ import SwiftUI
 /// The menu bar menu: recent games, status, desk and app actions.
 struct MenuContent: View {
     let model: AppModel
+    let updater: Updater
     @Environment(\.openSettings) private var openSettings
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        if let version = updater.pendingVersion {
+            Button("Update to \(version)…") { updater.checkForUpdates() }
+            Divider()
+        }
         if model.menuGames.isEmpty {
             Button("No games — check Settings") {}
                 .disabled(true)
@@ -49,6 +54,7 @@ struct MenuContent: View {
             Task { await bringToFront(windowIDPrefix: "com_apple_SwiftUI_Settings_window") }
         }
         .keyboardShortcut(",")
+        Button("Check for Updates…") { updater.checkForUpdates() }
         Button("Quit SteamBar") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }

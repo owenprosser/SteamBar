@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct SteamBarApp: App {
     @State private var model: AppModel
+    @State private var updater = Updater()
     private let refreshScheduler: RefreshScheduler
 
     init() {
@@ -16,7 +17,7 @@ struct SteamBarApp: App {
 
     var body: some Scene {
         MenuBarExtra("SteamBar", systemImage: "gamecontroller.fill") {
-            MenuContent(model: model)
+            MenuContent(model: model, updater: updater)
         }
         .menuBarExtraStyle(.menu)
 
@@ -28,7 +29,7 @@ struct SteamBarApp: App {
         .openOnlyOnRequest()
 
         Settings {
-            SettingsView(model: model)
+            SettingsView(model: model, updater: updater)
         }
     }
 }

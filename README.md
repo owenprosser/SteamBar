@@ -29,7 +29,18 @@ Browse Games (⌘B) opens your whole Steam library in a window. Search and sort 
 
 ## Install
 
-There are no downloads yet. Build the Mac app with Xcode 16 or later:
+From [Releases](https://github.com/owenprosser/SteamBar/releases):
+
+- **Mac:** download `SteamBar-<version>.zip` from the newest `mac-v…` release, unzip it and move SteamBar to Applications. SteamBar isn't notarized by Apple, so the first time you open it macOS says it can't verify the app: open System Settings › Privacy & Security and click **Open Anyway**. After that it updates itself (see below).
+- **PC:** download `SteamBarAgentSetup-<version>.exe` from the newest `agent-v…` release and follow [windows/README.md](windows/README.md).
+
+### Updates
+
+The Mac app checks for updates daily with [Sparkle](https://sparkle-project.org) and offers new versions in its menu (**Update to <version>…**), or straight away with **Check for Updates…** in the menu or Settings › General. Updates are signed, and installed copies keep their Keychain and Input Monitoring permissions. The PC agent updates from its tray menu.
+
+### Building from source
+
+Build the Mac app with Xcode 16 or later:
 
 ```sh
 git clone https://github.com/owenprosser/SteamBar.git
@@ -38,9 +49,11 @@ cd SteamBar/mac
 open build/SteamBar.app
 ```
 
-Then install the PC agent with the installer from [Releases](https://github.com/owenprosser/SteamBar/releases) (or build it), following [windows/README.md](windows/README.md).
+Local builds are version 0.0.0 and don't check for updates by themselves. Ad hoc builds lose their Keychain and Input Monitoring permissions on every rebuild. To keep them, sign with a self-signed code signing certificate: `SIGN_IDENTITY="<certificate name>" ./build.sh`.
 
-Ad hoc builds lose their Keychain and Input Monitoring permissions on every rebuild. To keep them, sign with a self-signed code signing certificate: `SIGN_IDENTITY="<certificate name>" ./build.sh`.
+### Releasing
+
+Push `mac-v<x.y.z>` and `agent-v<x.y.z>` tags. `.github/workflows/mac-release.yml` builds and signs the app, publishes the release and adds it to the Sparkle appcast on the `appcast` branch; `.github/workflows/agent-release.yml` does the same for the PC agent's installer (see [windows/README.md](windows/README.md#releasing)). The Mac signing certificate ("SteamBar Release") and the Sparkle update key are kept in GitHub Actions secrets and in the maintainer's login keychain; losing either means users have to reinstall by hand.
 
 ## Setup
 

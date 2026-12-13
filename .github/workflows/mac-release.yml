@@ -1,0 +1,138 @@
+# Builds the Mac app, signed with the self-signed "SteamBar Release" certificate.
+# - Push a tag like mac-v1.2.3: builds version 1.2.3, publishes a GitHub release with
+#   SteamBar-1.2.3.zip and SHA256SUMS.txt, and adds it to the Sparkle appcast on the `appcast`
+#   branch (SUFeedURL in mac/Resources/Info.plist), which is how installed copies find the update.
+# - Run it by hand (Actions › Mac release › Run workflow): builds a 0.0.0 test zip as a workflow
+#   artifact, with no release and no appcast change.
+#
+# Secrets: MAC_CERT_P12 (base64 .p12) and MAC_CERT_PASSWORD for code signing; SPARKLE_PRIVATE_KEY
+# (generate_keys -x) for signing updates. Both keys also live in the maintainer's login keychain.
+name: Mac release
+
+on:
+  push:
+    tags: ['mac-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mac-release
+  cancel-in-progress: false
+
+env:
+  # SHA-1 of the "SteamBar Release" certificate. Changing certificates changes the app's signature,
+  # which resets users' Keychain and Input Monitoring permissions.
+  SIGN_IDENTITY: 3B9D86167FAB3D083B5ED3471A30C94E20AAB5BB
+  # Keep in step with the Sparkle version in mac/Package.swift.
+  SPARKLE_VERSION: 2.10.1
+
+jobs:
+  build:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mac
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest Xcode
+        run: |
+          xcode=$(ls -d /Applications/Xcode_*.app | grep -iv beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$xcode/Contents/Developer" xcodebuild -version
+
+      - name: Version from tag
+        id: version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then v="${GITHUB_REF_NAME#mac-v}"; else v=0.0.0; fi
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Tag must look like mac-v1.2.3, got $GITHUB_REF_NAME"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Test
+        run: swift test
+
+      - name: Import signing certificate
+        env:
+          MAC_CERT_P12: ${{ secrets.MAC_CERT_P12 }}
+          MAC_CERT_PASSWORD: ${{ secrets.MAC_CERT_PASSWORD }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kp="$(uuidgen)"
+          security create-keychain -p "$kp" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kp" "$kc"
+          echo "$MAC_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$MAC_CERT_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kp" "$kc" > /dev/null
+          echo "SIGN_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          VERSION='${{ steps.version.outputs.version }}' ./build.sh
+          requirement=$(codesign -dr - build/SteamBar.app 2>&1)
+          echo "$requirement"
+          grep -qi "certificate leaf = H\"$SIGN_IDENTITY\"" <<< "$requirement" \
+            || { echo "Not signed with the release certificate"; exit 1; }
+
+      - name: Zip, sign for Sparkle, checksums
+        id: package
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          zip="SteamBar-$v.zip"
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent build/SteamBar.app "dist/$zip"
+          gh release download "$SPARKLE_VERSION" -R sparkle-project/Sparkle -p "Sparkle-$SPARKLE_VERSION.tar.xz" -D "$RUNNER_TEMP/sparkle"
+          tar -xf "$RUNNER_TEMP/sparkle/Sparkle-$SPARKLE_VERSION.tar.xz" -C "$RUNNER_TEMP/sparkle"
+          signature=$(echo "$SPARKLE_PRIVATE_KEY" | "$RUNNER_TEMP/sparkle/bin/sign_update" --ed-key-file - -p "dist/$zip")
+          [[ -n "$signature" ]] || { echo "sign_update gave no signature"; exit 1; }
+          (cd dist && shasum -a 256 "$zip" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+          echo "length=$(stat -f%z "dist/$zip")" >> "$GITHUB_OUTPUT"
+          echo "signature=$signature" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SteamBar-${{ steps.version.outputs.version }}
+          path: mac/dist
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "SteamBar ${{ steps.version.outputs.version }} for Mac" --generate-notes \
+            --notes "Unzip, move SteamBar to Applications and open it. The first time, macOS says it can't verify the app: open System Settings › Privacy & Security and click Open Anyway. Later versions install from SteamBar's Check for Updates."
+
+      - name: Add to the appcast
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v='${{ steps.version.outputs.version }}'
+          dir="$RUNNER_TEMP/appcast"
+          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads origin appcast > /dev/null; then
+            git clone --quiet --depth 1 --branch appcast "$remote" "$dir"
+          else
+            git init --quiet -b appcast "$dir"
+            git -C "$dir" remote add origin "$remote"
+          fi
+          python3 -I scripts/appcast.py "$dir/appcast.xml" --version "$v" \
+            --url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${{ steps.package.outputs.zip }}" \
+            --length '${{ steps.package.outputs.length }}' --signature '${{ steps.package.outputs.signature }}' \
+            --notes-url "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          cd "$dir"
+          git add appcast.xml
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit --quiet -m "Appcast: SteamBar $v"
+          git push --quiet origin appcast
+
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
