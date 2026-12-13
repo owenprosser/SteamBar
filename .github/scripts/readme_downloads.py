@@ -19,7 +19,7 @@ def row(kind, version):
         return (f"| **Mac** (macOS 14 or later) | [SteamBar-{version}.zip]({base}/SteamBar-{version}.zip) "
                 f"| [{version}]({REPO}/releases/tag/mac-v{version}) |")
     base = f"{REPO}/releases/download/agent-v{version}"
-    return (f"| **PC agent** (Windows 10/11, 64-bit) | [SteamBarAgentSetup-{version}.exe]({base}/SteamBarAgentSetup-{version}.exe) "
+    return (f"| **Windows agent** (Windows 10/11, 64-bit) | [SteamBarAgentSetup-{version}.exe]({base}/SteamBarAgentSetup-{version}.exe) "
             f"· [portable zip]({base}/SteamBarAgent-{version}-portable.zip) "
             f"| [{version}]({REPO}/releases/tag/agent-v{version}) |")
 
@@ -31,7 +31,7 @@ def main(path, kind, version):
     start, end = "<!-- downloads:start -->", "<!-- downloads:end -->"
     if start not in text or end not in text:
         sys.exit(f"{path} has no downloads table")
-    prefix = "| **Mac**" if kind == "mac" else "| **PC agent**"
+    prefix = "| **Mac**" if kind == "mac" else "| **Windows agent**"
     head, rest = text.split(start, 1)
     table, tail = rest.split(end, 1)
     lines = [row(kind, version) if line.startswith(prefix) else line for line in table.split("\n")]

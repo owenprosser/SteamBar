@@ -14,7 +14,7 @@ Pick a Steam game from the menu and SteamBar wakes the PC, starts the game, then
 | | Download | Version |
 |---|---|---|
 | **Mac** (macOS 14 or later) | [SteamBar-1.0.2.zip](https://github.com/owenprosser/SteamBar/releases/download/mac-v1.0.2/SteamBar-1.0.2.zip) | [1.0.2](https://github.com/owenprosser/SteamBar/releases/tag/mac-v1.0.2) |
-| **PC agent** (Windows 10/11, 64-bit) | [SteamBarAgentSetup-1.0.1.exe](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgentSetup-1.0.1.exe) · [portable zip](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgent-1.0.1-portable.zip) | [1.0.1](https://github.com/owenprosser/SteamBar/releases/tag/agent-v1.0.1) |
+| **Windows agent** (Windows 10/11, 64-bit) | [SteamBarAgentSetup-1.0.1.exe](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgentSetup-1.0.1.exe) · [portable zip](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgent-1.0.1-portable.zip) | [1.0.1](https://github.com/owenprosser/SteamBar/releases/tag/agent-v1.0.1) |
 <!-- downloads:end -->
 
 Both update themselves after that. See [Install](#install) for first-launch steps.
@@ -47,7 +47,7 @@ Get both from [Download](#download) above.
 
 ### Updates
 
-The Mac app checks for updates daily with [Sparkle](https://sparkle-project.org) and offers new versions in its menu (**Update to <version>…**), or straight away with **Check for Updates…** in the menu or Settings › General. Updates are signed, and installed copies keep their Keychain and Input Monitoring permissions. The PC agent updates from its tray menu.
+The Mac app checks for updates daily with [Sparkle](https://sparkle-project.org) and offers new versions in its menu (**Update to <version>…**), or straight away with **Check for Updates…** in the menu or Settings › General. Updates are signed, and installed copies keep their Keychain and Input Monitoring permissions. The Windows agent updates from its tray menu.
 
 ### Building from source
 
@@ -64,7 +64,7 @@ Local builds are version 0.0.0 and don't check for updates by themselves. Ad hoc
 
 ### Releasing
 
-Push `mac-v<x.y.z>` and `agent-v<x.y.z>` tags. `.github/workflows/mac-release.yml` builds and signs the app, publishes the release and adds it to the Sparkle appcast on the `appcast` branch; `.github/workflows/agent-release.yml` does the same for the PC agent's installer (see [windows/README.md](windows/README.md#releasing)). Each also updates the [Download](#download) table at the top of this README. The Mac signing certificate ("SteamBar Release") and the Sparkle update key are kept in GitHub Actions secrets and in the maintainer's login keychain; losing either means users have to reinstall by hand.
+Push `mac-v<x.y.z>` and `agent-v<x.y.z>` tags. `.github/workflows/mac-release.yml` builds and signs the app, publishes the release and adds it to the Sparkle appcast on the `appcast` branch; `.github/workflows/agent-release.yml` does the same for the Windows agent's installer (see [windows/README.md](windows/README.md#releasing)). Each also updates the [Download](#download) table at the top of this README. The Mac signing certificate ("SteamBar Release") and the Sparkle update key are kept in GitHub Actions secrets and in the maintainer's login keychain; losing either means users have to reinstall by hand.
 
 ## Setup
 

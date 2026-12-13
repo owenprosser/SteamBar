@@ -71,7 +71,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName `
-            --title "SteamBar Agent ${{ steps.version.outputs.version }}" --generate-notes
+            --title "SteamBar Windows Agent ${{ steps.version.outputs.version }}" --generate-notes
 
       - name: Point the README's downloads at this release
         if: github.ref_type == 'tag'
@@ -85,7 +85,7 @@ jobs:
             git checkout --quiet -B main origin/main
             "$(command -v python3 || command -v python)" -I .github/scripts/readme_downloads.py README.md agent '${{ steps.version.outputs.version }}'
             git diff --quiet README.md && exit 0
-            git commit --quiet -am "README: SteamBar Agent ${{ steps.version.outputs.version }} download"
+            git commit --quiet -am "README: SteamBar Windows Agent ${{ steps.version.outputs.version }} download"
             git push --quiet origin main && exit 0
             sleep 5
           done
