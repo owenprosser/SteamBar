@@ -11,7 +11,8 @@ private func steamHTTP(failing: Bool = false) -> FakeHTTPClient {
         case let path where path.contains("GetGameAchievements"): return (200, Data(gameAchievementsJSON.utf8))
         case "/api/appdetails": return (200, Data(appDetailsJSON.utf8))
         case let path where path.contains("GetItems"): return (200, Data(storeItemsJSON.utf8))
-        case let path where path.hasSuffix("library_hero.jpg"): return (200, Data([0x0A]))
+        case let path where path.hasSuffix("header_2x.jpg"): return (200, Data([0x0A]))
+        case let path where path.hasSuffix("library_hero.jpg"): return (200, Data([0x0D]))
         default: return (200, Data([0x0B]))
         }
     }
@@ -139,7 +140,7 @@ struct GameDetailsLoaderTests {
             switch request.url?.path ?? "" {
             case let path where path.contains("GetItems"):
                 return (200, Data(storeItemsJSON.replacingOccurrences(of: "1792778493", with: version.current).utf8))
-            case let path where path.hasSuffix("library_hero.jpg"):
+            case let path where path.hasSuffix("header_2x.jpg"):
                 return (200, Data(version.current.utf8))
             default: return (404, Data())
             }
@@ -155,7 +156,7 @@ struct GameDetailsLoaderTests {
         #expect(files.filter { $0.hasPrefix("artwork-") }.count == 1)
     }
 
-    @Test func noHeroMeansNoArtwork() async {
+    @Test func noHeaderMeansNoArtwork() async {
         let http = FakeHTTPClient { request in
             request.url?.path.contains("GetItems") == true
                 ? (200, Data(#"{"response":{"store_items":[{"appid":1,"assets":{}}]}}"#.utf8))
@@ -163,6 +164,23 @@ struct GameDetailsLoaderTests {
         }
         let details = await GameDetailsLoader(directory: makeTemporaryDirectory(), http: http).details(appID: 1, steam: nil)
         #expect(details.artwork == nil)
+    }
+
+    @Test func libraryStyleLoadsTheHeroAndKeepsBothImages() async throws {
+        let directory = makeTemporaryDirectory()
+        let http = steamHTTP()
+        let loader = GameDetailsLoader(directory: directory, http: http)
+
+        let header = await loader.details(appID: 3159330, steam: nil)
+        let library = await loader.details(appID: 3159330, steam: nil, artworkStyle: .library)
+
+        #expect(header.artwork == Data([0x0A]))
+        #expect(library.artwork == Data([0x0D]))
+        #expect(library.artworkStyle == .library)
+        let files = try FileManager.default.contentsOfDirectory(atPath: directory.appending(path: "3159330").path)
+        #expect(files.filter { $0.hasPrefix("artwork-") }.count == 2)
+        // One store lookup serves both styles.
+        #expect(http.requests.filter { $0.url?.path.contains("GetItems") == true }.count == 1)
     }
 
     @Test func cacheOverItsLimitDropsLeastRecentlyUsedGames() async throws {

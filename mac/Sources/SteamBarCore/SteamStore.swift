@@ -42,10 +42,10 @@ public struct SteamStore: Sendable {
             genres: data.genres?.map(\.description) ?? [])
     }
 
-    /// The game's library hero banner (1920 × 620), or nil if it has none. Asks the keyless
-    /// `IStoreBrowseService/GetItems` for the current file name: newer games keep their art under a
-    /// hashed folder, and the URL carries a timestamp that changes when the art does.
-    public func heroURL(appID: Int) async throws -> URL? {
+    /// The game's header and library hero URLs; both nil if it has neither. Asks the keyless
+    /// `IStoreBrowseService/GetItems` for the current file names: newer games keep their art under a
+    /// hashed folder, and the URLs carry a timestamp that changes when the art does.
+    public func artwork(appID: Int) async throws -> StoreArtwork {
         let input = #"{"ids":[{"appid":\#(appID)}],"context":{"language":"english","country_code":"US"},"#
             + #""data_request":{"include_assets":true}}"#
         var components = URLComponents(string: "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/")!
@@ -53,9 +53,14 @@ public struct SteamStore: Sendable {
         let (data, response) = try await http.send(URLRequest(url: components.url!, timeoutInterval: 15))
         guard response.statusCode == 200 else { throw SteamBarError.httpStatus(response.statusCode) }
         let assets = try JSONDecoder().decode(StoreItemsResponse.self, from: data).response.store_items?.first?.assets
-        guard let format = assets?.asset_url_format, let hero = assets?.library_hero else { return nil }
-        return URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/"
-            + format.replacingOccurrences(of: "${FILENAME}", with: hero))
+        guard let format = assets?.asset_url_format else { return StoreArtwork(header: nil, hero: nil) }
+        func url(_ file: String?) -> URL? {
+            file.flatMap {
+                URL(string: "https://shared.akamai.steamstatic.com/store_item_assets/"
+                    + format.replacingOccurrences(of: "${FILENAME}", with: $0))
+            }
+        }
+        return StoreArtwork(header: url(assets?.header_2x ?? assets?.header), hero: url(assets?.library_hero))
     }
 
     /// Every achievement the game defines, with descriptions (hidden ones included) and global unlock
@@ -110,6 +115,8 @@ private struct StoreItemsResponse: Decodable {
 
     struct Assets: Decodable {
         let asset_url_format: String?
+        let header: String?
+        let header_2x: String?
         let library_hero: String?
     }
 

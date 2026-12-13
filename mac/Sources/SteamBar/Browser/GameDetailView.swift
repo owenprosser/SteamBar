@@ -8,6 +8,7 @@ struct GameDetailView: View {
     let model: AppModel
     let game: Game
     @State private var details: GameDetails?
+    @AppStorage(DefaultsKey.artworkStyle) private var artworkStyle = ArtworkStyle.default
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsStore = false
     @Environment(\.openURL) private var openURL
@@ -76,7 +77,8 @@ struct GameDetailView: View {
             .padding()
         }
         .navigationTitle(game.name)
-        .task(id: game.appID) {
+        // Reloads when the artwork style changes in Settings, too.
+        .task(id: "\(game.appID)/\(artworkStyle.rawValue)") {
             // Debounce so arrowing through the list doesn't fire a load per row.
             try? await Task.sleep(for: .milliseconds(250))
             // A game shown before is already on screen; this brings it up to date, then keeps
@@ -123,11 +125,12 @@ struct GameDetailView: View {
         }
     }
 
-    /// Fixed 3:1 frame: a grey fill until the artwork arrives, a symbol if the game has none.
+    /// Fixed frame in the chosen artwork's shape: a grey fill until the artwork arrives, a symbol if
+    /// the game has none.
     private var artwork: some View {
         Rectangle()
             .fill(.quaternary)
-            .aspectRatio(3, contentMode: .fit)
+            .aspectRatio(artworkStyle.aspectRatio, contentMode: .fit)
             .overlay {
                 if let image = ImageCache.image(details?.artwork, key: artworkKey) {
                     Image(nsImage: image)
@@ -144,7 +147,7 @@ struct GameDetailView: View {
 
     /// Includes the byte count so refreshed artwork after the cache expires isn't masked by the old image.
     private var artworkKey: String {
-        "artwork-\(game.appID)-\(details?.artwork?.count ?? 0)"
+        "artwork-\(game.appID)-\(details?.artworkStyle.rawValue ?? "")-\(details?.artwork?.count ?? 0)"
     }
 
     /// One row of evenly spaced columns with no heading, like the strip under an app's header in the

@@ -31,6 +31,8 @@ The checklists below cover what unit tests can't: the menu, Settings, and the re
 The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not used by the app) log to Console.app under subsystem `com.owenprosser.SteamBar`, category `DeskHardware`.
 17. Quit SteamBar with the Games window open, relaunch, and log in with Launch at login on: the Games window does not open by itself and no Dock icon appears.
 18. Leave a game's page open in the Games window while playing it on the PC: a new unlock appears within about two minutes, without reloading the page.
+19. On a Mac with no external display, "Switch Desk to PC" shows a status starting "Desk switch incomplete — Display: No external display found." (followed by a failure per enabled device that isn't connected) and a notification, and the menu stays responsive.
+20. A fully successful "Switch Desk to PC" makes the menu's status line show "Desk switched to PC".
 
 ## Hardware
 

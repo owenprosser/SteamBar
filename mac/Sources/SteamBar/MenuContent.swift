@@ -30,20 +30,43 @@ struct MenuContent: View {
 
         Divider()
         Text(model.status)
+        Button("Switch Desk to PC") {
+            Task { await model.switchDeskToPC() }
+        }
+        .disabled(model.isBusy)
 
         Divider()
         Button("Browse Games") {
             NSApp.activate()
             openWindow(id: "browser")
+            // SwiftUI names the window "browser-AppWindow-<n>".
+            Task { await bringToFront(windowIDPrefix: "browser") }
         }
         .keyboardShortcut("b")
         Button("Settings…") {
             NSApp.activate()
             openSettings()
+            Task { await bringToFront(windowIDPrefix: "com_apple_SwiftUI_Settings_window") }
         }
         .keyboardShortcut(",")
         Button("Quit SteamBar") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
+    }
+
+    /// A menu bar app isn't always activated when it opens a window, so the window can appear behind
+    /// other apps' windows. Waits briefly for it to be on screen, then orders it to the front.
+    private func bringToFront(windowIDPrefix prefix: String) async {
+        for _ in 0..<10 {
+            if let window = NSApp.windows.first(where: {
+                $0.isVisible && ($0.identifier?.rawValue.hasPrefix(prefix) ?? false)
+            }) {
+                NSApp.activate()
+                window.makeKeyAndOrderFront(nil)
+                window.orderFrontRegardless()
+                return
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 
     /// Icon bytes scaled to menu size.

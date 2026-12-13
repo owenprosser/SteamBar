@@ -15,6 +15,15 @@ struct AppSettingsTests {
         #expect(settings.mouse == DeviceConfig.mouseDefault)
     }
 
+    @Test func artworkStyleDefaultsToHeader() {
+        let defaults = makeDefaults()
+        #expect(AppSettings.load(from: defaults).artworkStyle == .header)
+        defaults.set("library", forKey: DefaultsKey.artworkStyle)
+        #expect(AppSettings.load(from: defaults).artworkStyle == .library)
+        defaults.set("unknown", forKey: DefaultsKey.artworkStyle)
+        #expect(AppSettings.load(from: defaults).artworkStyle == .header)
+    }
+
     @Test func readsStoredValues() {
         let defaults = makeDefaults()
         defaults.set("gaming-pc.local", forKey: DefaultsKey.agentHost)

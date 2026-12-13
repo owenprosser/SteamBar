@@ -14,7 +14,8 @@ let appDetailsJSON = """
 let storeItemsJSON = """
     {"response":{"store_items":[{"appid":3159330,"assets":{
       "asset_url_format":"steam/apps/3159330/${FILENAME}?t=1792778493",
-      "header":"header.jpg",
+      "header":"4b5b1ba5061b8a992cc69ac58b4245434edb4296/header.jpg",
+      "header_2x":"4b5b1ba5061b8a992cc69ac58b4245434edb4296/header_2x.jpg",
       "library_hero":"7e28d06f1f49bfdf57f0eca2f570f3a0b3fb09b0/library_hero.jpg",
       "library_hero_2x":"7e28d06f1f49bfdf57f0eca2f570f3a0b3fb09b0/library_hero_2x.jpg"}}]}}
     """
@@ -44,13 +45,16 @@ struct SteamStoreTests {
         await #expect(throws: SteamBarError.httpStatus(429)) { try await SteamStore(http: http).appDetails(appID: 1) }
     }
 
-    @Test func heroURLComesFromStoreItemAssets() async throws {
+    @Test func artworkHasDoubleHeaderAndHero() async throws {
         let http = FakeHTTPClient { _ in (200, Data(storeItemsJSON.utf8)) }
 
-        let url = try await SteamStore(http: http).heroURL(appID: 3159330)
+        let artwork = try await SteamStore(http: http).artwork(appID: 3159330)
 
-        #expect(url?.absoluteString == "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3159330/"
-            + "7e28d06f1f49bfdf57f0eca2f570f3a0b3fb09b0/library_hero.jpg?t=1792778493")
+        let base = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/3159330/"
+        #expect(artwork.header?.absoluteString
+            == base + "4b5b1ba5061b8a992cc69ac58b4245434edb4296/header_2x.jpg?t=1792778493")
+        #expect(artwork.hero?.absoluteString
+            == base + "7e28d06f1f49bfdf57f0eca2f570f3a0b3fb09b0/library_hero.jpg?t=1792778493")
         let request = try #require(http.requests.first?.url)
         #expect(request.host == "api.steampowered.com")
         #expect(request.path == "/IStoreBrowseService/GetItems/v1")
@@ -60,10 +64,28 @@ struct SteamStoreTests {
         #expect(input.contains(#""include_assets":true"#))
     }
 
-    @Test func noHeroIsNil() async throws {
+    @Test func headerFallsBackToStandardSize() async throws {
+        let json = #"{"response":{"store_items":[{"appid":10,"assets":{"asset_url_format":"steam/apps/10/${FILENAME}?t=1","header":"header.jpg"}}]}}"#
+        let http = FakeHTTPClient { _ in (200, Data(json.utf8)) }
+        let artwork = try await SteamStore(http: http).artwork(appID: 10)
+        #expect(artwork.header?.lastPathComponent == "header.jpg")
+        #expect(artwork.hero == nil)
+    }
+
+    @Test func noAssetsIsEmpty() async throws {
         let json = #"{"response":{"store_items":[{"appid":10,"assets":{"asset_url_format":"steam/apps/10/${FILENAME}"}}]}}"#
         let http = FakeHTTPClient { _ in (200, Data(json.utf8)) }
-        #expect(try await SteamStore(http: http).heroURL(appID: 10) == nil)
+        #expect(try await SteamStore(http: http).artwork(appID: 10) == StoreArtwork(header: nil, hero: nil))
+    }
+
+    @Test func eachStyleFallsBackToTheOther() {
+        let header = URL(string: "https://example.com/header_2x.jpg")!
+        let hero = URL(string: "https://example.com/library_hero.jpg")!
+        #expect(StoreArtwork(header: header, hero: hero).url(for: .header) == header)
+        #expect(StoreArtwork(header: header, hero: hero).url(for: .library) == hero)
+        #expect(StoreArtwork(header: nil, hero: hero).url(for: .header) == hero)
+        #expect(StoreArtwork(header: header, hero: nil).url(for: .library) == header)
+        #expect(StoreArtwork(header: nil, hero: nil).url(for: .header) == nil)
     }
 
     @Test func storePageURL() {

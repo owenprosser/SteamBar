@@ -243,6 +243,26 @@ struct AppModelTests {
         #expect(fixture.notifications.current == [model.status])
     }
 
+    @Test func manualSwitchReportsResult() async {
+        let fixture = Fixture()
+        let model = fixture.model()
+
+        await model.switchDeskToPC()
+
+        #expect(model.status == "Desk switched to PC")
+        #expect(fixture.display.inputs.current == [UInt16(AppSettings.defaultPCInput)])
+        #expect(!model.isBusy)
+    }
+
+    @Test func manualSwitchRunsOffTheMainThread() async {
+        let fixture = Fixture()
+
+        await fixture.model().switchDeskToPC()
+
+        #expect(fixture.display.ranOnMainThread.current == [false])
+        #expect(fixture.hosts.ranOnMainThread.current == [false])
+    }
+
     @Test func launchSwitchesDeskOffTheMainThread() async throws {
         let fixture = Fixture()
         try fixture.configureAgent()

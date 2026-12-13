@@ -177,6 +177,21 @@ public final class AppModel {
         }
     }
 
+    /// Menu › Switch Desk to PC: moves the display, keyboard and mouse to the PC without launching anything.
+    public func switchDeskToPC() async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+
+        let display = environment.display
+        let hosts = environment.hosts
+        let target = settings.target(for: .pc)
+        let failures = await Task.detached {
+            DeskController.switchDesk(display: display, hosts: hosts, to: target)
+        }.value
+        report(failures, success: "Desk switched to PC")
+    }
+
     /// Settings › PC › Connect: checks the agent and stores its MAC address for Wake-on-LAN.
     public func connect() async -> String {
         guard let agent = agent(for: settings) else { return "Enter the PC host and generate a token first." }
@@ -217,7 +232,9 @@ public final class AppModel {
 
     /// The browser's detail pane data for one game.
     public func details(for game: Game) async -> GameDetails {
-        let details = await detailsLoader.details(appID: game.appID, steam: steam(for: settings))
+        let settings = settings
+        let details = await detailsLoader.details(
+            appID: game.appID, steam: steam(for: settings), artworkStyle: settings.artworkStyle)
         // Keep only complete results, so a failed section is retried next time the game is selected.
         if case .success = details.achievements, case .success = details.store {
             loadedDetails[game.appID] = details
@@ -227,7 +244,12 @@ public final class AppModel {
 
     /// Details already loaded this session, so a game shown before appears without a reload.
     public func cachedDetails(for game: Game) -> GameDetails? {
-        loadedDetails[game.appID]
+        loadedDetails[game.appID].flatMap { $0.artworkStyle == settings.artworkStyle ? $0 : nil }
+    }
+
+    /// One game's image in a given style, for Settings' artwork preview.
+    public func artwork(for game: Game, style: ArtworkStyle) async -> Data? {
+        await detailsLoader.artwork(appID: game.appID, style: style)
     }
 
     public func achievementIcon(_ url: URL, appID: Int) async -> Data? {

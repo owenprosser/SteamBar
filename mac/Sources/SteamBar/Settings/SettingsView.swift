@@ -14,6 +14,8 @@ struct SettingsView: View {
                 .tabItem { Label("Display", systemImage: "display") }
             DevicesSettingsTab()
                 .tabItem { Label("Devices", systemImage: "keyboard") }
+            BrowserSettingsTab(model: model)
+                .tabItem { Label("Browser", systemImage: "photo") }
             GeneralSettingsTab()
                 .tabItem { Label("General", systemImage: "gearshape") }
         }

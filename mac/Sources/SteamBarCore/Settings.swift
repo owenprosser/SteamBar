@@ -8,6 +8,7 @@ public enum DefaultsKey {
     public static let steamID = "steamID"
     public static let macInput = "macInput"
     public static let pcInput = "pcInput"
+    public static let artworkStyle = "artworkStyle"
 
     public struct Device: Sendable {
         public let enabled: String
@@ -86,6 +87,7 @@ public struct AppSettings: Sendable, Equatable {
     public var pcInput: Int
     public var keyboard: DeviceConfig
     public var mouse: DeviceConfig
+    public var artworkStyle: ArtworkStyle
 
     public static func load(from defaults: UserDefaults) -> AppSettings {
         func int(_ key: String, _ fallback: Int) -> Int { defaults.object(forKey: key) as? Int ?? fallback }
@@ -105,7 +107,8 @@ public struct AppSettings: Sendable, Equatable {
             macInput: int(DefaultsKey.macInput, defaultMacInput),
             pcInput: int(DefaultsKey.pcInput, defaultPCInput),
             keyboard: device(DefaultsKey.keyboard, .keyboardDefault),
-            mouse: device(DefaultsKey.mouse, .mouseDefault))
+            mouse: device(DefaultsKey.mouse, .mouseDefault),
+            artworkStyle: defaults.string(forKey: DefaultsKey.artworkStyle).flatMap(ArtworkStyle.init) ?? .default)
     }
 
     public func target(for side: DeskSide) -> DeskTarget {

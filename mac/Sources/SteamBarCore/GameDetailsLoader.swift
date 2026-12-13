@@ -6,8 +6,9 @@ import Foundation
 public struct GameDetails: Sendable {
     public var achievements: Result<AchievementSummary?, any Error>
     public var store: Result<StoreDetails?, any Error>
-    /// The library hero banner; nil if the game has none or it can't be loaded.
+    /// The image for `artworkStyle`; nil if the game has none or it can't be loaded.
     public var artwork: Data?
+    public var artworkStyle: ArtworkStyle
 }
 
 /// Loads a game's details on demand and keeps them in `directory/<appID>/`, so a game shows again
@@ -25,7 +26,7 @@ public actor GameDetailsLoader {
     private let http: any HTTPClient
     private let now: @Sendable () -> Date
     private let sizeLimit: Int
-    private var inFlight: [Int: Task<GameDetails, Never>] = [:]
+    private var inFlight: [String: Task<GameDetails, Never>] = [:]
     /// The size check walks every cached game, so it runs on the first load and then every 20th.
     private var loadsUntilSizeCheck = 0
 
@@ -40,12 +41,13 @@ public actor GameDetailsLoader {
     }
 
     /// `steam` is nil when no API key or SteamID is set.
-    public func details(appID: Int, steam: SteamWebAPI?) async -> GameDetails {
-        if let loading = inFlight[appID] { return await loading.value }
-        let task = Task { await load(appID: appID, steam: steam) }
-        inFlight[appID] = task
+    public func details(appID: Int, steam: SteamWebAPI?, artworkStyle: ArtworkStyle = .default) async -> GameDetails {
+        let key = "\(appID)/\(artworkStyle.rawValue)"
+        if let loading = inFlight[key] { return await loading.value }
+        let task = Task { await load(appID: appID, steam: steam, artworkStyle: artworkStyle) }
+        inFlight[key] = task
         let details = await task.value
-        inFlight[appID] = nil
+        inFlight[key] = nil
         markUsed(appID)
         if loadsUntilSizeCheck == 0 {
             removeLeastRecentlyUsed(keeping: appID)
@@ -59,7 +61,7 @@ public actor GameDetailsLoader {
         await image(at: url, cachedAs: "\(appID)/icons/\(url.lastPathComponent)", maxAge: Self.staticMaxAge)
     }
 
-    private func load(appID: Int, steam: SteamWebAPI?) async -> GameDetails {
+    private func load(appID: Int, steam: SteamWebAPI?, artworkStyle: ArtworkStyle) async -> GameDetails {
         let achievements = await loadAchievements(appID: appID, steam: steam)
         let store: Result<StoreDetails?, any Error>
         do {
@@ -69,27 +71,33 @@ public actor GameDetailsLoader {
         } catch {
             store = .failure(error)
         }
-        let artwork = await loadArtwork(appID: appID)
-        return GameDetails(achievements: achievements, store: store, artwork: artwork)
+        let artwork = await artwork(appID: appID, style: artworkStyle)
+        return GameDetails(achievements: achievements, store: store, artwork: artwork, artworkStyle: artworkStyle)
     }
 
-    /// The hero image, cached under a name derived from its URL. The URL changes when Steam updates
-    /// the art, so a cached file never goes stale; the lookup is repeated daily to notice changes.
-    private func loadArtwork(appID: Int) async -> Data? {
-        let lookup = try? await cached("artwork.json", appID: appID, maxAge: Self.artworkLookupMaxAge) {
-            ArtworkCache(url: try await SteamStore(http: http).heroURL(appID: appID))
+    /// The game's image for `style`, cached under a name derived from its URL. The URL changes when
+    /// Steam updates the art, so a cached file never goes stale; the lookup is repeated daily to
+    /// notice changes. Both styles' images can be cached at once, so switching style is instant.
+    public func artwork(appID: Int, style: ArtworkStyle) async -> Data? {
+        let lookup = try? await cached("store-art.json", appID: appID, maxAge: Self.artworkLookupMaxAge) {
+            try await SteamStore(http: http).artwork(appID: appID)
         }
-        guard let url = lookup?.url else { return nil }
-        let name = "artwork-" + SHA256.hash(data: Data(url.absoluteString.utf8))
-            .prefix(8).map { String(format: "%02x", $0) }.joined() + ".img"
+        guard let lookup, let url = lookup.url(for: style) else { return nil }
+        let name = Self.artworkFileName(url)
         guard let data = await image(at: url, cachedAs: "\(appID)/\(name)", maxAge: .infinity) else { return nil }
-        // Drop the previous version's file once the new one is in.
+        // Drop files for art Steam has since replaced; keep both styles' current images.
+        let current = Set([lookup.header, lookup.hero].compactMap { $0.map(Self.artworkFileName) })
         let folder = directory.appending(path: String(appID))
         for old in (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        where old.hasPrefix("artwork-") && old.hasSuffix(".img") && old != name {
+        where old.hasPrefix("artwork-") && old.hasSuffix(".img") && !current.contains(old) {
             try? FileManager.default.removeItem(at: folder.appending(path: old))
         }
         return data
+    }
+
+    private static func artworkFileName(_ url: URL) -> String {
+        "artwork-" + SHA256.hash(data: Data(url.absoluteString.utf8))
+            .prefix(8).map { String(format: "%02x", $0) }.joined() + ".img"
     }
 
     private func loadAchievements(appID: Int, steam: SteamWebAPI?) async -> Result<AchievementSummary?, any Error> {
@@ -186,15 +194,11 @@ public actor GameDetailsLoader {
     }
 }
 
-/// Wrappers so "no stats" / "no store page" / "no artwork" (nil) can be cached too.
+/// Wrappers so "no stats" / "no store page" (nil) can be cached too.
 private struct PlayerCache: Codable, Sendable {
     var unlocked: [String: Date]?
 }
 
 private struct StoreCache: Codable, Sendable {
     var details: StoreDetails?
-}
-
-private struct ArtworkCache: Codable, Sendable {
-    var url: URL?
 }
