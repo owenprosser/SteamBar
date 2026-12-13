@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/AppIcon.png" width="128" alt="SteamBar icon">
+  <img src="assets/AppIcon.png" width="200" alt="SteamBar icon">
 </p>
 
 # SteamBar
