@@ -8,6 +8,8 @@ A Mac menu bar app for a desk where a Mac and a Windows gaming PC share one moni
 
 Pick a Steam game from the menu and SteamBar wakes the PC, starts the game, then switches the monitor input and the keyboard and mouse over to the PC. When you quit the game, a small agent on the PC switches everything back to the Mac.
 
+It's a software KVM switch built around Steam: no KVM box or USB switch, and no game streaming, so the game runs on the PC at full quality while you share one monitor between Mac and PC. The monitor input switches over DDC/CI, the keyboard and mouse use Logitech Easy-Switch (HID++), and the PC wakes with Wake-on-LAN.
+
 ## Download
 
 <!-- downloads:start -->
