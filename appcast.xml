@@ -6,6 +6,16 @@
     <description>SteamBar for Mac updates</description>
     <language>en</language>
     <item>
+      <title>Version 1.0.2</title>
+      <pubDate>Sun, 13 Dec 2026 16:40:57 GMT</pubDate>
+      <sparkle:version>1.0.2</sparkle:version>
+      <sparkle:shortVersionString>1.0.2</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:fullReleaseNotesLink>https://github.com/owenprosser/SteamBar/releases/tag/mac-v1.0.2</sparkle:fullReleaseNotesLink>
+      <description><![CDATA[<p>See <a href="https://github.com/owenprosser/SteamBar/releases/tag/mac-v1.0.2">the release notes on GitHub</a>.</p>]]></description>
+      <enclosure url="https://github.com/owenprosser/SteamBar/releases/download/mac-v1.0.2/SteamBar-1.0.2.zip" length="3694543" type="application/octet-stream" sparkle:edSignature="FSLYX9c3Z0URX8yTRDoUU30aJZh6r7cHuszMuDFuANFbJOtg9bSb23+8uClhxZ4pkRHucAJnJHnzs7vCQbtaCQ=="/>
+    </item>
+    <item>
       <title>Version 1.0.1</title>
       <pubDate>Sun, 13 Dec 2026 16:13:17 GMT</pubDate>
       <sparkle:version>1.0.1</sparkle:version>
