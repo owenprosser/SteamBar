@@ -1,10 +1,17 @@
+import AppKit
 import DeskHardware
 import SteamBarCore
 import SwiftUI
 
 struct DevicesSettingsTab: View {
+    @AppStorage(DefaultsKey.keyboard.enabled) private var keyboardEnabled = DeviceConfig.keyboardDefault.enabled
+    @AppStorage(DefaultsKey.mouse.enabled) private var mouseEnabled = DeviceConfig.mouseDefault.enabled
+
     var body: some View {
         Form {
+            if keyboardEnabled || mouseEnabled {
+                InputMonitoringSection()
+            }
             DeviceSection(title: "Keyboard", kind: .keyboard, keys: DefaultsKey.keyboard, fallback: .keyboardDefault)
             DeviceSection(title: "Mouse", kind: .mouse, keys: DefaultsKey.mouse, fallback: .mouseDefault)
             Section {
@@ -124,5 +131,70 @@ struct DeviceSection: View {
             ForEach(1...3, id: \.self) { Text("\($0)").tag($0) }
         }
         .pickerStyle(.segmented)
+    }
+}
+
+/// Shown while SteamBar can't open HID devices, which is what moves the keyboard and mouse.
+/// Rechecks every couple of seconds, so it goes away once the permission is turned on.
+struct InputMonitoringSection: View {
+    @State private var access = InputMonitoring.current
+    @State private var resetError: String?
+
+    private static let checkInterval: Duration = .seconds(2)
+
+    var body: some View {
+        Group {
+            if access != .granted {
+                Section {
+                    Label {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(access == .denied ? "Input Monitoring is off for SteamBar" : "SteamBar needs Input Monitoring")
+                                .font(.headline)
+                            Text("Without it, SteamBar can't switch your keyboard or mouse. Turn SteamBar on in System Settings › Privacy & Security › Input Monitoring, then quit and reopen SteamBar.")
+                                .foregroundStyle(.secondary)
+                        }
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                    }
+                    HStack {
+                        if access == .notDetermined {
+                            Button("Allow…") {
+                                InputMonitoring.request()
+                                NSWorkspace.shared.open(InputMonitoring.settingsURL)
+                            }
+                        } else {
+                            Button("Open Input Monitoring Settings") {
+                                NSWorkspace.shared.open(InputMonitoring.settingsURL)
+                            }
+                            Button("Reset…") { reset() }
+                                .help("For when SteamBar is already on in the list but switching still fails.")
+                        }
+                    }
+                } footer: {
+                    if let resetError {
+                        Text("Couldn't reset: \(resetError)").foregroundStyle(.red)
+                    } else if access == .denied {
+                        Text("Already on in the list? It was allowed for a different copy of SteamBar, such as one built from source. Click Reset, then turn SteamBar on again.")
+                    }
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                access = InputMonitoring.current
+                try? await Task.sleep(for: Self.checkInterval)
+            }
+        }
+    }
+
+    private func reset() {
+        do {
+            try InputMonitoring.reset(bundleID: Bundle.main.bundleIdentifier ?? "com.owenprosser.SteamBar")
+            resetError = nil
+            access = InputMonitoring.current
+            NSWorkspace.shared.open(InputMonitoring.settingsURL)
+        } catch {
+            resetError = error.localizedDescription
+        }
     }
 }

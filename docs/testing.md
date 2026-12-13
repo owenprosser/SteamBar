@@ -36,6 +36,7 @@ The development-only `LoggingDisplaySwitcher` and `LoggingHostSwitcher` (not use
 21. Settings › General shows the version ("Development build" for local builds) and the "Check for updates automatically" toggle, which survives reopening Settings.
 22. Releases: with an older release installed and a newer `mac-v…` release published, Check for Updates… (menu or Settings) shows Sparkle's window with the new version; Install Update replaces the app and relaunches it, and SteamBar still has its Keychain items (no prompt) and Input Monitoring.
 23. With automatic checks on and a newer release published, within a day the menu gains "Update to <version>…" at the top; choosing it opens Sparkle's window in front.
+24. Settings › Devices with the keyboard switching on: no warning while Input Monitoring is granted. Turn SteamBar off under Input Monitoring (choose Later when asked to reopen): within a few seconds the tab shows "Input Monitoring is off for SteamBar" with Open Input Monitoring Settings and Reset…; turning it back on removes the warning.
 
 ## Hardware
 
