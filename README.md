@@ -8,6 +8,17 @@ A Mac menu bar app for a desk where a Mac and a Windows gaming PC share one moni
 
 Pick a Steam game from the menu and SteamBar wakes the PC, starts the game, then switches the monitor input and the keyboard and mouse over to the PC. When you quit the game, a small agent on the PC switches everything back to the Mac.
 
+## Download
+
+<!-- downloads:start -->
+| | Download | Version |
+|---|---|---|
+| **Mac** (macOS 14 or later) | [SteamBar-1.0.2.zip](https://github.com/owenprosser/SteamBar/releases/download/mac-v1.0.2/SteamBar-1.0.2.zip) | [1.0.2](https://github.com/owenprosser/SteamBar/releases/tag/mac-v1.0.2) |
+| **PC agent** (Windows 10/11, 64-bit) | [SteamBarAgentSetup-1.0.1.exe](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgentSetup-1.0.1.exe) · [portable zip](https://github.com/owenprosser/SteamBar/releases/download/agent-v1.0.1/SteamBarAgent-1.0.1-portable.zip) | [1.0.1](https://github.com/owenprosser/SteamBar/releases/tag/agent-v1.0.1) |
+<!-- downloads:end -->
+
+Both update themselves after that. See [Install](#install) for first-launch steps.
+
 <p align="center">
   <img src="assets/demo.webp" width="800" alt="Animation: SteamBar's menu starts a game, wakes the PC and switches the monitor, keyboard and mouse to it; quitting the game makes the PC agent switch them back to the Mac">
 </p>
@@ -29,10 +40,10 @@ Browse Games (⌘B) opens your whole Steam library in a window. Search and sort 
 
 ## Install
 
-From [Releases](https://github.com/owenprosser/SteamBar/releases):
+Get both from [Download](#download) above.
 
-- **Mac:** download `SteamBar-<version>.zip` from the newest `mac-v…` release, unzip it and move SteamBar to Applications. SteamBar isn't notarized by Apple, so the first time you open it macOS says it can't verify the app: open System Settings › Privacy & Security and click **Open Anyway**. After that it updates itself (see below).
-- **PC:** download `SteamBarAgentSetup-<version>.exe` from the newest `agent-v…` release and follow [windows/README.md](windows/README.md).
+- **Mac:** unzip `SteamBar-<version>.zip` and move SteamBar to Applications. SteamBar isn't notarized by Apple, so the first time you open it macOS says it can't verify the app: open System Settings › Privacy & Security and click **Open Anyway**. After that it updates itself (see below).
+- **PC:** run `SteamBarAgentSetup-<version>.exe` and follow [windows/README.md](windows/README.md).
 
 ### Updates
 
@@ -53,7 +64,7 @@ Local builds are version 0.0.0 and don't check for updates by themselves. Ad hoc
 
 ### Releasing
 
-Push `mac-v<x.y.z>` and `agent-v<x.y.z>` tags. `.github/workflows/mac-release.yml` builds and signs the app, publishes the release and adds it to the Sparkle appcast on the `appcast` branch; `.github/workflows/agent-release.yml` does the same for the PC agent's installer (see [windows/README.md](windows/README.md#releasing)). The Mac signing certificate ("SteamBar Release") and the Sparkle update key are kept in GitHub Actions secrets and in the maintainer's login keychain; losing either means users have to reinstall by hand.
+Push `mac-v<x.y.z>` and `agent-v<x.y.z>` tags. `.github/workflows/mac-release.yml` builds and signs the app, publishes the release and adds it to the Sparkle appcast on the `appcast` branch; `.github/workflows/agent-release.yml` does the same for the PC agent's installer (see [windows/README.md](windows/README.md#releasing)). Each also updates the [Download](#download) table at the top of this README. The Mac signing certificate ("SteamBar Release") and the Sparkle update key are kept in GitHub Actions secrets and in the maintainer's login keychain; losing either means users have to reinstall by hand.
 
 ## Setup
 
