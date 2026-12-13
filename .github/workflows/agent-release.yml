@@ -1,0 +1,74 @@
+# Builds the Windows agent installer and portable zip.
+# - Push a tag like agent-v1.2.3: builds version 1.2.3 and publishes a GitHub release with
+#   SteamBarAgentSetup-1.2.3.exe, SteamBarAgent-1.2.3-portable.zip and SHA256SUMS.txt.
+#   The agent's update check looks for exactly these names (SteamBarAgent.Core/Updates).
+# - Run it by hand (Actions › Agent release › Run workflow): builds a 0.0.0 test installer as a
+#   workflow artifact, with no release.
+name: Agent release
+
+on:
+  push:
+    tags: ['agent-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Version from tag
+        id: version
+        run: |
+          $v = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME -replace '^agent-v', '' } else { '0.0.0' }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Tag must look like agent-v1.2.3, got $env:GITHUB_REF_NAME" }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Test
+        run: dotnet test SteamBarAgent.sln
+
+      - name: Publish exe
+        run: >
+          dotnet publish SteamBarAgent/SteamBarAgent.csproj -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:Version=${{ steps.version.outputs.version }} -o publish
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build installer, zip and checksums
+        run: |
+          $v = '${{ steps.version.outputs.version }}'
+          $dist = Join-Path $PWD 'dist'
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$v" "/DSourceDir=$PWD\publish" "/O$dist" installer\SteamBarAgent.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+          Compress-Archive -Path publish\SteamBarAgent.exe -DestinationPath "$dist\SteamBarAgent-$v-portable.zip"
+          $sums = Get-ChildItem $dist -File | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          }
+          $sums | Set-Content -Encoding ascii "$dist\SHA256SUMS.txt"
+          Get-Content "$dist\SHA256SUMS.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SteamBarAgent-${{ steps.version.outputs.version }}
+          path: windows/dist
+
+      - name: Publish release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName `
+            --title "SteamBar Agent ${{ steps.version.outputs.version }}" --generate-notes

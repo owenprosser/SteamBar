@@ -2,6 +2,37 @@
 
 Tray app for the gaming PC. It serves the PC's Steam games to the SteamBar menu bar app on the Mac, launches the game the Mac asks for, and hands the desk back to the Mac when that game exits: the monitor input via DDC/CI and the Logitech keyboard and mouse via HID++ Change Host.
 
+## Install
+
+Download `SteamBarAgentSetup-<version>.exe` from the repository's [Releases](https://github.com/owenprosser/SteamBar/releases) (tags `agent-v…`) and run it. It installs for your user only, into `%LOCALAPPDATA%\Programs\SteamBarAgent`, and adds:
+
+- a Start menu entry (searchable as "SteamBar Agent") and an entry in Settings › Apps › Installed apps for uninstalling;
+- optionally, start at sign-in (the same setting as the tray's Start at Login);
+- optionally, a Windows Firewall rule letting the Mac connect on private networks. This is the only step that asks for administrator permission.
+
+The installer isn't code-signed, so SmartScreen shows "Windows protected your PC" the first time: click More info › Run anyway. Updates installed from the tray menu don't show this.
+
+Uninstalling removes the exe, the Start menu entry, the start-at-sign-in entry and the firewall rule, and asks whether to delete `%APPDATA%\SteamBarAgent` (config, token and log).
+
+There's also `SteamBarAgent-<version>-portable.zip`, the bare exe, for running without installing.
+
+## Updates
+
+Ten minutes after it starts, then once a day, the agent asks GitHub for the newest `agent-v…` release. When there's a newer one, a balloon says so and the tray menu gains **Update to <version>** at the top; **Check for Updates** asks straight away. The tray menu also shows the running version.
+
+Choosing Update downloads the installer, checks it against the release's `SHA256SUMS.txt`, runs it silently and quits; the installer replaces the exe and starts the new version (about 5 seconds without the agent). Nothing installs without that click. A portable copy (not in the installer's folder) opens the release page instead, and local builds (version 0.0.0) don't check automatically.
+
+## Releasing
+
+Push a tag `agent-v<major>.<minor>.<patch>`:
+
+```sh
+git tag agent-v1.0.0
+git push origin agent-v1.0.0
+```
+
+`.github/workflows/agent-release.yml` runs the tests on a Windows runner, publishes the exe with that version, builds the installer with Inno Setup (`installer/SteamBarAgent.iss`), zips the portable exe, writes `SHA256SUMS.txt` and creates the GitHub release with all three. Running the workflow by hand (Actions › Agent release › Run workflow) builds a 0.0.0 installer as a downloadable artifact without making a release, for trying the installer out.
+
 ## Build
 
 Requires the .NET 10 SDK. Builds on Windows or macOS (Windows targeting is enabled, so the Windows-only project compiles on a Mac).
@@ -20,16 +51,16 @@ dotnet publish SteamBarAgent/SteamBarAgent.csproj -c Release -r win-x64 --self-c
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
 ```
 
-The exe is `windows/SteamBarAgent/bin/Release/net10.0-windows/win-x64/publish/SteamBarAgent.exe`. Copy it somewhere permanent on the PC, e.g. `%LOCALAPPDATA%\Programs\SteamBarAgent\`, **before the first run**: Windows Firewall rules are tied to the exe's path, so running it from Downloads and moving it later means a new prompt and a stale rule. Windows SmartScreen may block the unsigned exe the first time: click More info › Run anyway.
+The exe is `windows/SteamBarAgent/bin/Release/net10.0-windows/win-x64/publish/SteamBarAgent.exe`. Without the installer, copy it somewhere permanent on the PC, e.g. `%LOCALAPPDATA%\Programs\SteamBarAgent\`, **before the first run**: Windows Firewall rules are tied to the exe's path, so running it from Downloads and moving it later means a new prompt and a stale rule. Windows SmartScreen may block the unsigned exe the first time: click More info › Run anyway.
 
 ## First run
 
-1. Run `SteamBarAgent.exe` from its permanent folder. A tray icon appears (on Windows 11 it may be under the ^ overflow arrow; drag it out to keep it visible) and it creates `%APPDATA%\SteamBarAgent\config.json` with defaults. Until a token is set every request gets 401, and a "no token" balloon and the tray tooltip ("SteamBar Agent (no token)") say so.
-   Windows Defender Firewall then shows an "Allow access" prompt for `steambaragent.exe`: tick **Private networks**, click Allow, and approve the admin prompt.
+1. Run SteamBar Agent (from the installer's last page, the Start menu, or `SteamBarAgent.exe` in its permanent folder). A tray icon appears (on Windows 11 it may be under the ^ overflow arrow; drag it out to keep it visible) and it creates `%APPDATA%\SteamBarAgent\config.json` with defaults. Until a token is set every request gets 401, and a "no token" balloon and the tray tooltip ("SteamBar Agent (no token)") say so.
+   Unless the installer added the firewall rule, Windows Defender Firewall then shows an "Allow access" prompt for `steambaragent.exe`: tick **Private networks**, click Allow, and approve the admin prompt.
 2. On the Mac: SteamBar › Settings… › PC › Generate, then Copy.
 3. Tray menu › Open Config, paste the token into `"token"`, save, then tray menu › Reload Config.
 4. Firewall: the Allow access prompt in step 1 creates the rule. If you dismissed it, or the Mac's Connect times out, see Troubleshooting below. Your home network must be marked Private (Settings › Network & internet).
-5. Tray menu › Start at Login (adds an `HKCU\…\CurrentVersion\Run` entry).
+5. Tray menu › Start at Login, if you didn't choose it in the installer (adds an `HKCU\…\CurrentVersion\Run` entry).
 6. On the Mac: Settings › PC, enter the PC's IP address or name, then Connect. It shows the PC's name and stores its MAC address for Wake-on-LAN.
 
 Logs: `%APPDATA%\SteamBarAgent\agent.log` (rotates to `agent.log.1` at about 1 MB).
@@ -115,3 +146,7 @@ After a wake the agent only runs once a user is logged in. For an unattended gam
 12. Tray › Start at Login is checked after clicking it; sign out and in: the agent starts. Click again to remove it.
 13. Wake-on-LAN: shut the PC down (or sleep it), pick a game on the Mac: the PC wakes, logs in, the agent starts and the game launches.
 14. From the Mac's Games window, Install on PC for a game that isn't installed: Steam's install dialog opens on the PC; nothing switches.
+15. Installer, both tasks ticked: one admin prompt; afterwards "SteamBar Agent" is in Start menu search and Settings › Apps, `netsh advfirewall firewall show rule name="SteamBar Agent"` lists the rule, Start at Login is checked, the agent starts from the last page, and the Mac connects without a firewall prompt.
+16. The tray menu shows "SteamBar Agent version <x.y.z>"; Check for Updates says it's up to date.
+17. With an older version installed and a newer release published: Check for Updates shows the balloon and Update to <version>; choosing it closes the agent and within about 10 seconds the new version is running (tray menu shows the new number) with config and Start at Login unchanged.
+18. Uninstall from Settings › Apps: the agent stops, the Start menu entry, Start at Login entry and firewall rule are gone (one admin prompt), and answering No to deleting settings keeps `%APPDATA%\SteamBarAgent`.

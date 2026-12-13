@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using SteamBarAgent.Core.Desk;
+using SteamBarAgent.Core.Updates;
 using SteamBarAgent.Platform;
 
 namespace SteamBarAgent;
@@ -13,15 +14,33 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ToolStripMenuItem _startAtLogin;
     private readonly SynchronizationContext _ui;
 
+    // Updates: checked 10 minutes after startup, then daily; installing is always a menu click.
+    private static readonly TimeSpan FirstUpdateCheck = TimeSpan.FromMinutes(10);
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromDays(1);
+    private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(10) };
+    private readonly System.Windows.Forms.Timer _updateTimer = new();
+    private readonly ToolStripMenuItem _updateItem;
+    private readonly ToolStripSeparator _updateSeparator = new() { Visible = false };
+    private AvailableUpdate? _available;
+    private Version? _notifiedVersion;
+    private bool _updating;
+
     public TrayApp()
     {
         _startAtLogin = new ToolStripMenuItem("Start at Login", null, (_, _) => ToggleStartAtLogin());
+        _updateItem = new ToolStripMenuItem("Update", null, async (_, _) => await InstallUpdateAsync()) { Visible = false };
+        _updateItem.Font = new Font(_updateItem.Font, FontStyle.Bold);
         var menu = new ContextMenuStrip();
+        menu.Items.Add(_updateItem);
+        menu.Items.Add(_updateSeparator);
         menu.Items.Add("Switch Desk to Mac", null, async (_, _) => await SwitchToMacAsync());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_startAtLogin);
         menu.Items.Add("Open Config", null, (_, _) => OpenConfig());
         menu.Items.Add("Reload Config", null, async (_, _) => await ApplyConfigAsync(reload: true));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem($"SteamBar Agent {Installation.VersionText}") { Enabled = false });
+        menu.Items.Add("Check for Updates", null, async (_, _) => await CheckForUpdatesAsync(manual: true));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit", null, (_, _) => Quit());
         menu.Opening += (_, _) =>
@@ -58,6 +77,118 @@ internal sealed class TrayApp : ApplicationContext
             AgentLog.Write($"Refresh Start at Login path: {ex}");
         }
         _ = ApplyConfigAsync(reload: false);
+
+        AgentLog.Write($"SteamBar Agent {Installation.VersionText} started");
+        if (!Installation.IsDevelopmentBuild)
+        {
+            _updateTimer.Interval = (int)FirstUpdateCheck.TotalMilliseconds;
+            _updateTimer.Tick += async (_, _) =>
+            {
+                _updateTimer.Interval = (int)UpdateCheckInterval.TotalMilliseconds;
+                await CheckForUpdatesAsync(manual: false);
+            };
+            _updateTimer.Start();
+        }
+    }
+
+    /// <summary>
+    /// Asks GitHub for a newer release. Automatic checks stay quiet unless one is found (and then
+    /// mention each version once); a manual check always reports its result.
+    /// </summary>
+    private async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_updating)
+        {
+            return;
+        }
+        AvailableUpdate? update;
+        try
+        {
+            update = await new UpdateChecker(_http).CheckAsync(Installation.Version);
+        }
+        catch (UpdateException ex)
+        {
+            AgentLog.Write($"Update check: {ex.Message}");
+            if (manual)
+            {
+                ShowBalloon("Couldn't check for updates", ex.Message, ToolTipIcon.Warning);
+            }
+            return;
+        }
+
+        _available = update;
+        _updateItem.Visible = _updateSeparator.Visible = update is not null;
+        if (update is null)
+        {
+            if (manual)
+            {
+                ShowBalloon("SteamBar Agent is up to date", $"You have {Installation.VersionText}.", ToolTipIcon.Info);
+            }
+            return;
+        }
+        var version = update.Version.ToString(3);
+        _updateItem.Text = $"Update to {version}";
+        AgentLog.Write($"Update available: {version}");
+        if (manual || _notifiedVersion != update.Version)
+        {
+            _notifiedVersion = update.Version;
+            ShowBalloon($"SteamBar Agent {version} is available", $"Choose Update to {version} in the tray menu.", ToolTipIcon.Info);
+        }
+    }
+
+    /// <summary>
+    /// Downloads and verifies the installer, runs it silently and quits; the installer replaces the exe
+    /// and starts the new version. A portable copy (not where the installer put it) opens the release page instead.
+    /// </summary>
+    private async Task InstallUpdateAsync()
+    {
+        if (_available is not { } update || _updating)
+        {
+            return;
+        }
+        if (!Installation.IsInstalledCopy)
+        {
+            OpenUrl(update.ReleasePage);
+            return;
+        }
+
+        _updating = true;
+        _updateItem.Enabled = false;
+        _updateItem.Text = $"Downloading {update.Version.ToString(3)}…";
+        try
+        {
+            var directory = Path.Combine(Path.GetTempPath(), "SteamBarAgent-update");
+            var installer = await new UpdateDownloader(_http).DownloadAsync(update, directory);
+            AgentLog.Write($"Running {installer}");
+            // /RELAUNCH is ours (see the .iss): start the agent again once the files are replaced.
+            Process.Start(new ProcessStartInfo(installer, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /RELAUNCH")
+            {
+                UseShellExecute = false,
+            })?.Dispose();
+        }
+        catch (Exception ex) when (ex is UpdateException or Win32Exception or IOException or UnauthorizedAccessException)
+        {
+            AgentLog.Write($"Update: {ex}");
+            ShowBalloon("Update failed", ex.Message, ToolTipIcon.Error);
+            _updating = false;
+            _updateItem.Enabled = true;
+            _updateItem.Text = $"Update to {update.Version.ToString(3)}";
+            return;
+        }
+        Quit();
+    }
+
+    private void OpenUrl(Uri url)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(url.ToString()) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception ex)
+        {
+            AgentLog.Write($"Open {url}: {ex}");
+            ShowBalloon("Couldn't open the browser", url.ToString(), ToolTipIcon.Warning);
+        }
     }
 
     private async Task ApplyConfigAsync(bool reload)
@@ -153,6 +284,7 @@ internal sealed class TrayApp : ApplicationContext
 
     private void Quit()
     {
+        _updateTimer.Stop();
         _icon.Visible = false;
         // Stop the server off the UI thread so its shutdown can't deadlock on this thread's context.
         try
@@ -171,6 +303,8 @@ internal sealed class TrayApp : ApplicationContext
         if (disposing)
         {
             _icon.Dispose();
+            _updateTimer.Dispose();
+            _http.Dispose();
         }
         base.Dispose(disposing);
     }

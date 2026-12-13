@@ -8,6 +8,8 @@
     <AssemblyName>SteamBarAgent</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>AppIcon.ico</ApplicationIcon>
+    <!-- Release builds set this from the agent-v<version> tag; 0.0.0 marks a local build (no automatic update checks). -->
+    <Version>0.0.0</Version>
   </PropertyGroup>
 
   <ItemGroup>

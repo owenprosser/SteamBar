@@ -20,3 +20,7 @@ TestResults/
 # Local config / secrets
 *.local.json
 .env
+
+# Windows agent release output
+windows/publish/
+windows/dist/

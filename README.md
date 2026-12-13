@@ -38,7 +38,7 @@ cd SteamBar/mac
 open build/SteamBar.app
 ```
 
-Then build and install the PC agent by following [windows/README.md](windows/README.md).
+Then install the PC agent with the installer from [Releases](https://github.com/owenprosser/SteamBar/releases) (or build it), following [windows/README.md](windows/README.md).
 
 Ad hoc builds lose their Keychain and Input Monitoring permissions on every rebuild. To keep them, sign with a self-signed code signing certificate: `SIGN_IDENTITY="<certificate name>" ./build.sh`.
 
@@ -58,3 +58,7 @@ If something doesn't switch, see [docs/troubleshooting.md](docs/troubleshooting.
 ## Contributing
 
 Issues and pull requests are welcome, especially from people with different monitors and Logitech devices. Run the tests with `swift test` in `mac/` and `dotnet test` in `windows/`.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
